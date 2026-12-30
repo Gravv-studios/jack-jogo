@@ -39,15 +39,17 @@ Dê dois cliques em **Iniciar Jack Awards (internet).command** em vez do atalho 
 
 ## Versão hospedada no Vercel
 
-O mesmo jogo roda no Vercel, sem depender do Mac. A partida fica guardada num banco (Upstash Redis), porque no Vercel não existe um programa ligado o tempo todo. A partida do Vercel é separada da partida do Mac: os jogadores entram de novo.
+O mesmo jogo roda no Vercel, sem depender do Mac. A partida fica guardada num banco (Supabase ou Upstash Redis), porque no Vercel não existe um programa ligado o tempo todo. A partida do Vercel é separada da partida do Mac: os jogadores entram de novo.
 
 ### Publicar (uma vez)
 
 1. No Vercel: **Add New → Project** e importe o repositório do GitHub. Em *Framework Preset* deixe **Other**. Não precisa de comando de build. Clique em **Deploy**.
-2. No projeto: aba **Storage → Create Database → Upstash → Redis** (plano gratuito). Na região escolha **São Paulo (sa-east-1)** se aparecer. Conecte o banco ao projeto, em todos os ambientes.
+2. Banco, pelo Supabase: no projeto do Vercel, aba **Storage → Create Database → Supabase** (plano gratuito), região **São Paulo** se aparecer, e conecte ao projeto. O Vercel recebe sozinho as variáveis `SUPABASE_URL` e `SUPABASE_SECRET_KEY`. Depois abra o Supabase, vá em **SQL Editor**, cole o conteúdo do arquivo `supabase.sql` e clique em **Run**: isso cria a tabela onde a partida fica guardada.
+   - Se o projeto do Supabase foi criado direto no site do Supabase, crie no Vercel, em Settings → Environment Variables, a `SUPABASE_URL` (Project URL) e a `SUPABASE_SECRET_KEY` (chave secreta, em Settings → API Keys).
+   - Também funciona com **Upstash → Redis** no lugar do Supabase; aí não precisa de SQL.
 3. Em **Settings → Environment Variables**, crie **JACK_PIN** com a senha do painel: só números, de 4 a 8 dígitos (use 6 ou mais, o endereço é público).
 4. Em **Deployments**, abra o menu do último e clique em **Redeploy**, para o jogo enxergar o banco e a senha.
-5. Abra `https://SEU-PROJETO.vercel.app/api/health`. Tem que aparecer `"ok": true`. Se aparecer `"banco": "none"`, falta o passo 2; se aparecer `falta JACK_PIN`, falta o passo 3 (e publicar de novo).
+5. Abra `https://SEU-PROJETO.vercel.app/api/health`. Tem que aparecer `"ok": true`. O campo `bancoResponde` diz o que falta no banco (variável, tabela ou chave); `falta JACK_PIN` é o passo 3. Depois de mudar variáveis, publique de novo.
 
 ### Usar
 
