@@ -114,5 +114,31 @@ const hostedPath = path.join(__dirname, '..', 'lib', 'hosted.js');
   const noPin = JSON.parse(execFileSync(process.execPath, ['-e', probePin], { env: Object.assign({}, clean, { JACK_STORE: 'memory' }) }).toString());
   assert.deepEqual(noPin, [401, 'Painel desligado']);
 
+  // o Vercel usando o server.js da raiz como servidor do site inteiro (foi o que ele fez na primeira publicação)
+  const whole = `
+    const http = require('node:http');
+    const entry = require(${JSON.stringify(path.join(__dirname, '..', 'server.js'))});
+    const srv = http.createServer(entry);
+    srv.listen(0, '127.0.0.1', async () => {
+      const base = 'http://127.0.0.1:' + srv.address().port;
+      const out = { tipo: typeof entry };
+      for (const p of ['/', '/tv', '/admin', '/package.json', '/api/health', '/api/state?role=tv']) {
+        const r = await fetch(base + p);
+        out[p] = [r.status, (r.headers.get('content-type') || '').split(';')[0]];
+      }
+      const j = await fetch(base + '/api/join', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'Teste', lang: 'pt' }) });
+      out.join = [j.status, typeof (await j.json()).token];
+      out.count = (await (await fetch(base + '/api/state?role=tv')).json()).playerCount;
+      console.log(JSON.stringify(out));
+      srv.close();
+    });`;
+  const asEntry = JSON.parse(execFileSync(process.execPath, ['-e', whole], { env: Object.assign({}, clean, { VERCEL: '1', JACK_STORE: 'memory', JACK_PIN: '246810' }) }).toString());
+  assert.deepEqual(asEntry, {
+    tipo: 'function',
+    '/': [200, 'text/html'], '/tv': [200, 'text/html'], '/admin': [200, 'text/html'], '/package.json': [404, 'application/json'],
+    '/api/health': [200, 'application/json'], '/api/state?role=tv': [200, 'application/json'],
+    join: [200, 'string'], count: 1,
+  });
+
   console.log('OK: versão hospedada passou nos testes extras.');
 })().catch((e) => { console.error('FALHOU:', e); process.exit(1); });

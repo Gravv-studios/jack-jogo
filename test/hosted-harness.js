@@ -1,5 +1,5 @@
 'use strict';
-// Imita o Vercel no Mac: páginas de public/ com endereço limpo, e /api/* reescrito para a função.
+// Imita o Vercel no Mac: páginas de public/ com as regras do vercel.json, e /api/* reescrito para a função.
 // O banco é de mentira (memória). Serve só para os testes.
 process.env.JACK_STORE = 'memory';
 process.env.JACK_PIN = '246810';
@@ -12,25 +12,19 @@ const { getStore } = require('../lib/store.js');
 const PUBLIC = path.join(__dirname, '..', 'public');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8' };
 
+const REWRITES = { '/': '/index.html', '/tv': '/tv.html', '/admin': '/admin.html' };
 const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url, `http://${req.headers.host}`);
     if (url.pathname.startsWith('/api/')) {
-      const chunks = [];
-      for await (const c of req) chunks.push(c);
+      // igual ao vercel.json: /api/(.*) vira /api?__route=$1, e a função recebe o pedido no formato do Node
       url.searchParams.set('__route', url.pathname.slice(5));
-      url.pathname = '/api';
-      const out = await hosted.fetch(new Request(url, {
-        method: req.method,
-        headers: req.headers,
-        body: req.method === 'POST' ? Buffer.concat(chunks) : undefined,
-      }));
-      res.writeHead(out.status, Object.fromEntries(out.headers));
-      return res.end(Buffer.from(await out.arrayBuffer()));
+      req.url = `/api?${url.searchParams}`;
+      return hosted.listener(req, res);
     }
-    const name = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
-    const file = [name, `${name}.html`].map((n) => path.join(PUBLIC, n)).find((f) => f.startsWith(PUBLIC) && fs.existsSync(f) && fs.statSync(f).isFile());
-    if (!file) { res.writeHead(404, { 'Content-Type': 'application/json' }); return res.end('{}'); }
+    const name = (REWRITES[url.pathname] || url.pathname).slice(1);
+    const file = path.join(PUBLIC, name);
+    if (!name || !file.startsWith(PUBLIC) || !fs.existsSync(file) || !fs.statSync(file).isFile()) { res.writeHead(404, { 'Content-Type': 'application/json' }); return res.end('{}'); }
     res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream' });
     return res.end(fs.readFileSync(file));
   } catch (e) {
