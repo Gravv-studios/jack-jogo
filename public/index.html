@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0a10">
+<title>Jack Awards</title>
+<link rel="stylesheet" href="/style.css">
+<style>
+  body { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
+  .wrap { max-width: 520px; margin: 0 auto; padding: 12px; }
+  .top { position: sticky; top: 0; z-index: 10; background: rgba(11, 10, 16, 0.94); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+  .top .wrap { display: flex; align-items: center; gap: 10px; padding-top: 10px; padding-bottom: 10px; }
+  .brand { font-family: var(--display); font-size: 1.05rem; letter-spacing: 0.08em; color: var(--gold); }
+  .who { font-size: 0.85rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .credits { margin-left: auto; padding: 6px 12px; border-radius: 999px; background: #2c2512; color: var(--gold); font-weight: 800; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; display: flex; background: #100e17; border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
+  .nav button { flex: 1; min-height: 62px; background: none; border: 0; color: var(--muted); font-size: 0.78rem; font-weight: 600; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; cursor: pointer; position: relative; }
+  .nav button .ico { font-size: 1.35rem; line-height: 1; }
+  .nav button.on { color: var(--gold); }
+  .dot { position: absolute; top: 9px; left: calc(50% + 10px); width: 9px; height: 9px; border-radius: 50%; background: var(--danger); }
+  .alert { border-radius: 14px; padding: 12px 14px; background: #3a1518; border: 1px solid #7a2a30; }
+  .alert.gold { background: #2c2512; border-color: var(--gold-deep); }
+  .hero { text-align: center; padding: 22px 16px; }
+  .hero h2 { font-size: 1.7rem; line-height: 1.15; }
+  .opts { display: grid; gap: 8px; }
+  .opts.two { grid-template-columns: 1fr 1fr; }
+  .opts .btn { min-height: 54px; font-size: 1.05rem; }
+  .bingo { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .bingo button { aspect-ratio: 1; padding: 6px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface-2); color: var(--text); font-size: 0.78rem; line-height: 1.2; cursor: pointer; }
+  .bingo button.on { background: #2c2512; border-color: var(--gold); color: var(--gold); }
+  .msg { padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .msg:last-child { border-bottom: 0; }
+  .join { min-height: 100dvh; display: flex; flex-direction: column; justify-content: center; gap: 18px; }
+  .join h1 { font-size: 2.6rem; text-align: center; color: var(--gold); letter-spacing: 0.04em; line-height: 1; }
+  .pix img { display: block; width: 220px; max-width: 100%; margin: 0 auto; border-radius: 12px; background: #fff; padding: 8px; }
+  .code { word-break: break-all; font-family: ui-monospace, Menlo, monospace; font-size: 0.72rem; background: #100e17; border: 1px solid var(--line); border-radius: 10px; padding: 8px; }
+  .line { display: flex; gap: 10px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .line:last-child { border-bottom: 0; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="/shared.js"></script>
+<script>
+'use strict';
+const T = {
+  pt: {
+    tagline: 'A premiação que ninguém pediu', yourName: 'Seu nome', enter: 'Entrar no jogo', code: 'Código de retorno',
+    tabNow: 'Agora', tabMischief: 'Maldades', tabGames: 'Jogos', tabInbox: 'Avisos', credits: 'créditos',
+    waitLobby: 'Aguardando o apresentador começar', waitLobbySub: 'Enquanto isso, faça suas apostas no Bolão, na aba Jogos.',
+    waitTv: 'Olhe o telão 👀', waitTvSub: 'A próxima votação aparece aqui sozinha.',
+    mataDone: 'Você terminou o Mata-Mata', mataDoneSub: 'Aguarde o ranking no telão.',
+    voteFor: 'Vote', voteSaved: 'Voto registrado. Dá pra trocar até a votação fechar.', silenced: 'Você foi eliminado no Paredão e não vota nesta categoria.',
+    bribe: 'Propina', bribeSub: 'Compre um voto extra nesta categoria ({0} de {1} usados).', bribeBtn: 'Comprar voto extra', bribeFirst: 'Vote primeiro pra liberar a propina.',
+    excluded: 'Você é parte nessa, então não vota. Aguarde o resultado.', answered: 'Resposta registrada. Dá pra trocar até fechar.',
+    revealAuthor: 'Revelar quem escreveu', revealSub: 'O nome aparece no telão pra todo mundo.',
+    mataQ: 'Pergunta {0} de {1}',
+    mailT: 'Correio Anônimo', mailS: 'Seu recado aparece no telão sem seu nome. O apresentador filtra antes, mas também não vê quem mandou.', mailPh: 'Escreva o recado…', send: 'Enviar',
+    courtT: 'Tribunal', courtS: 'Processe um amigo. O grupo julga; quem perde paga {0} créditos ao outro.', courtWho: 'Quem você processa', courtPh: 'A acusação…',
+    sabT: 'Sabotagem', sabS: 'Crie uma categoria surpresa com vencedor já escolhido. Ninguém vê quem criou.', sabWho: 'Quem leva o prêmio', sabPh: 'Nome da categoria (ex.: Pior Motorista)',
+    snitchT: 'Dedo-Duro', snitchS: 'Descubra quem votou em você numa categoria já revelada. Quem votou tem {0}s pra pagar Habeas Corpus e se esconder.', snitchNone: 'Ainda não tem categoria revelada.',
+    votesYou: 'você recebeu {0} voto(s)', discover: 'Descobrir', used: 'usado',
+    vetoT: 'Veto', vetoS: 'Você tem 1 veto na noite pra cancelar um julgamento ou categoria surpresa sobre você. O botão aparece na hora.', vetoOk: 'Disponível', vetoGone: 'Já usado',
+    impT: 'Impeachment do apresentador', impS: 'Abre uma votação de 45 segundos. Se passar, o apresentador paga um mico. Uma vez por pessoa.', impBtn: 'Pedir impeachment',
+    buyT: 'Comprar créditos', buyS: 'R$ {0} = {1} créditos. Limite de {2} compras por pessoa (você fez {3}).', buyBtn: 'Quero comprar', buyMax: 'Você atingiu o limite de compras.',
+    payT: 'Pague R$ {0} no Pix', payS: 'Depois de pagar, espere o apresentador confirmar. Os créditos entram sozinhos.', payNoPix: 'Pague R$ {0} direto pro apresentador e avise. Os créditos entram quando ele confirmar.', copy: 'Copiar código Pix', copied: 'Código copiado.', cancel: 'Cancelar',
+    poolT: 'Bolão dos Awards', poolOpen: 'Aposte em quem ganha cada categoria. Os 3 que mais acertarem ganham créditos, e o campeão leva o cofre.', poolLocked: 'Apostas fechadas. Você tem {0} acerto(s).', pick: 'Escolha…', pot: 'Cofre',
+    bingoT: 'Bingo do Rolê', bingoOff: 'O Bingo ainda não começou.', bingoS: 'Marque o que acontecer na festa. Fechou uma linha, grite bingo.', bingoBtn: 'BINGO!', bingoWait: 'Bingo pedido. O apresentador vai conferir.',
+    capT: 'Cápsula 2027', capS: 'Escreva uma previsão sobre alguém do grupo pra 2027. Fica guardada e vocês abrem no próximo ano novo.', capPh: 'Em 2027, fulano vai…', save: 'Guardar', saved: 'Guardado.',
+    inboxEmpty: 'Nenhum aviso ainda.', sent: 'Enviado pro apresentador.', done: 'Feito.',
+    snitchAlert: '🚨 {0} quer saber quem votou nele(a) em “{1}”. Restam {2}s.', habeas: 'Pagar Habeas Corpus', hidden: '🔒 Seu nome está protegido. Restam {0}s.',
+    snitchWait: '🕵️ Dedo-Duro em andamento. O resultado chega nos Avisos em {0}s.',
+    vetoNow: 'Isso é sobre você. Quer usar seu veto?', vetoBtn: 'USAR VETO', lang: 'English', winner: 'Vencedor',
+  },
+  en: {
+    tagline: 'The awards show nobody asked for', yourName: 'Your name', enter: 'Join the game', code: 'Return code',
+    tabNow: 'Now', tabMischief: 'Mischief', tabGames: 'Games', tabInbox: 'Inbox', credits: 'credits',
+    waitLobby: 'Waiting for the host to start', waitLobbySub: 'Meanwhile, place your bets in the Betting Pool, under the Games tab.',
+    waitTv: 'Watch the big screen 👀', waitTvSub: 'The next vote will show up here by itself.',
+    mataDone: 'You finished the Face-Off', mataDoneSub: 'Wait for the ranking on the big screen.',
+    voteFor: 'Vote', voteSaved: 'Vote saved. You can change it until voting closes.', silenced: "You were eliminated in the Hot Seat and can't vote in this category.",
+    bribe: 'Bribe', bribeSub: 'Buy an extra vote in this category ({0} of {1} used).', bribeBtn: 'Buy extra vote', bribeFirst: 'Vote first to unlock bribes.',
+    excluded: "You are part of this one, so you can't vote. Wait for the result.", answered: 'Answer saved. You can change it until it closes.',
+    revealAuthor: 'Reveal who wrote it', revealSub: 'The name shows on the big screen for everyone.',
+    mataQ: 'Question {0} of {1}',
+    mailT: 'Anonymous Mail', mailS: "Your message shows on the big screen without your name. The host filters it first, but can't see who sent it either.", mailPh: 'Write your message…', send: 'Send',
+    courtT: 'Court', courtS: 'Sue a friend. The group is the jury; the loser pays {0} credits to the other.', courtWho: 'Who are you suing', courtPh: 'The accusation…',
+    sabT: 'Sabotage', sabS: 'Create a surprise category with the winner already chosen. Nobody sees who created it.', sabWho: 'Who gets the award', sabPh: 'Category name (e.g. Worst Driver)',
+    snitchT: 'Snitch', snitchS: 'Find out who voted for you in a revealed category. Voters get {0}s to pay Habeas Corpus and stay hidden.', snitchNone: 'No category has been revealed yet.',
+    votesYou: 'you got {0} vote(s)', discover: 'Find out', used: 'used',
+    vetoT: 'Veto', vetoS: 'You have 1 veto tonight to cancel a trial or surprise category about you. The button shows up when it matters.', vetoOk: 'Available', vetoGone: 'Already used',
+    impT: 'Impeach the host', impS: 'Opens a 45-second vote. If it passes, the host does a dare. Once per person.', impBtn: 'Call for impeachment',
+    buyT: 'Buy credits', buyS: 'R$ {0} = {1} credits. Limit of {2} purchases per person (you made {3}).', buyBtn: 'I want to buy', buyMax: 'You reached the purchase limit.',
+    payT: 'Pay R$ {0} with Pix', payS: 'After paying, wait for the host to confirm. Credits are added automatically. No Pix? Pay the host in cash.', payNoPix: 'Pay R$ {0} straight to the host and tell them. Credits are added once they confirm.', copy: 'Copy Pix code', copied: 'Code copied.', cancel: 'Cancel',
+    poolT: 'Awards Betting Pool', poolOpen: 'Bet on who wins each category. The top 3 guessers win credits, and the champion takes the cash pot.', poolLocked: 'Bets are closed. You have {0} correct pick(s).', pick: 'Choose…', pot: 'Pot',
+    bingoT: 'Party Bingo', bingoOff: "Bingo hasn't started yet.", bingoS: 'Mark things as they happen at the party. Complete a line and call bingo.', bingoBtn: 'BINGO!', bingoWait: 'Bingo called. The host will check.',
+    capT: '2027 Time Capsule', capS: 'Write a prediction about someone in the group for 2027. It is saved and opened next New Year.', capPh: 'In 2027, someone will…', save: 'Save', saved: 'Saved.',
+    inboxEmpty: 'No messages yet.', sent: 'Sent to the host.', done: 'Done.',
+    snitchAlert: '🚨 {0} wants to know who voted for them in “{1}”. {2}s left.', habeas: 'Pay Habeas Corpus', hidden: '🔒 Your name is protected. {0}s left.',
+    snitchWait: '🕵️ Snitch in progress. The result lands in your Inbox in {0}s.',
+    vetoNow: 'This one is about you. Use your veto?', vetoBtn: 'USE VETO', lang: 'Português', winner: 'Winner',
+  },
+};
+
+const app = document.getElementById('app');
+let token = localStorage.getItem('jack.token') || '';
+let lang = localStorage.getItem('jack.lang') || ((navigator.language || 'pt').toLowerCase().startsWith('pt') ? 'pt' : 'en');
+let tab = 'now';
+let state = null;
+let needCode = false;
+let seenInbox = localStorage.getItem('jack.seen') || '';
+let busy = false;
+
+const t = (k, ...a) => {
+  let s = T[lang][k] != null ? T[lang][k] : T.pt[k] != null ? T.pt[k] : k;
+  a.forEach((v, i) => { s = s.replace('{' + i + '}', v); });
+  return s;
+};
+const tx = (o) => (o ? esc(o[lang] || o.pt) : '');
+const cost = (k) => `<span class="price">${state.prices[k]} ${state.prices[k] === 1 ? t('credits').slice(0, -1) : t('credits')}</span>`;
+const headers = () => ({ 'x-token': token });
+
+// Contagem regressiva que anda sozinha, sem redesenhar a tela (redesenhar a cada segundo engole toques).
+const ends = {};
+function countdown(d) {
+  if (!ends[d.id]) ends[d.id] = Date.now() + d.left * 1000;
+  return `<span class="cd" data-end="${ends[d.id]}"></span>`;
+}
+function tick() {
+  document.querySelectorAll('.cd').forEach((el) => { el.textContent = Math.max(0, Math.ceil((Number(el.dataset.end) - Date.now()) / 1000)); });
+}
+
+// ------------------------------------------------------------ telas
+
+function viewJoin() {
+  return `<div class="wrap join">
+    <div>
+      <h1>JACK<br>AWARDS</h1>
+      <p class="center muted" style="margin-top:10px">${t('tagline')}</p>
+    </div>
+    <div class="row" role="group" aria-label="Idioma / Language">
+      <button class="btn grow ${lang === 'pt' ? 'on' : ''}" ${act('lang', { lang: 'pt' })}>🇧🇷 Português</button>
+      <button class="btn grow ${lang === 'en' ? 'on' : ''}" ${act('lang', { lang: 'en' })}>🇺🇸 English</button>
+    </div>
+    <div class="stack">
+      <div><label for="joinName">${t('yourName')}</label><input type="text" id="joinName" maxlength="18" autocomplete="off" autocapitalize="words"></div>
+      ${needCode ? `<div><label for="joinCode">${t('code')}</label><input type="text" id="joinCode" inputmode="numeric" maxlength="3" autocomplete="off"></div>` : ''}
+      <button class="btn primary block" ${act('join')}>${t('enter')}</button>
+    </div>
+  </div>`;
+}
+
+function viewAlerts(s) {
+  let h = '';
+  if (s.canVeto) h += `<div class="alert stack"><p><strong>${t('vetoNow')}</strong></p><button class="btn danger block" ${act('send', { action: 'veto' })}>${t('vetoBtn')}</button></div>`;
+  for (const d of s.dedoAlerts) {
+    h += d.paid
+      ? `<div class="alert gold"><p>${t('hidden', countdown(d))}</p></div>`
+      : `<div class="alert stack"><p>${t('snitchAlert', esc(d.who), tx(d.cat), countdown(d))}</p><button class="btn primary block" ${act('send', { action: 'habeas', dedoId: d.id })}>${t('habeas')} ${cost('habeas')}</button></div>`;
+  }
+  for (const d of s.dedoWaiting) h += `<div class="alert gold"><p>${t('snitchWait', countdown(d))}</p></div>`;
+  if (s.purchase) h += viewPurchase(s);
+  return h;
+}
+
+function viewPurchase(s) {
+  const pix = s.purchase.pix;
+  return `<div class="card stack pix">
+    <h3>${t('payT', s.buy.reais)}</h3>
+    ${pix ? `<img src="/api/qr/pix.svg" alt="QR Code Pix" width="220" height="220">
+      <div class="code" id="pixCode">${esc(pix)}</div>
+      <button class="btn block" ${act('copyPix')}>${t('copy')}</button>
+      <p class="muted small">${t('payS')}</p>` : `<p>${t('payNoPix', s.buy.reais)}</p>`}
+    <button class="btn ghost sm" ${act('send', { action: 'cancelBuy' })}>${t('cancel')}</button>
+  </div>`;
+}
+
+function viewNow(s) {
+  const n = s.now;
+  if (n.type === 'vote') {
+    if (n.silenced) return `<div class="card hero"><p class="muted small">${t('voteFor')}</p><h2 class="gold">${tx(n.title)}</h2><p style="margin-top:12px">${t('silenced')}</p></div>`;
+    const opts = n.options.map((o) => `<button class="btn ${n.myVote === o.id ? 'on' : ''}" aria-pressed="${n.myVote === o.id}" ${act('send', { action: 'vote', catId: n.catId, target: o.id })}>${tx(o)}</button>`).join('');
+    const bribe = n.myVote
+      ? `<p class="muted small">${t('bribeSub', n.myExtras, s.maxExtras)}</p>
+         <select id="bribeTarget" aria-label="${t('bribe')}">${n.options.map((o) => `<option value="${esc(o.id)}" ${o.id === n.myVote ? 'selected' : ''}>${tx(o)}</option>`).join('')}</select>
+         <button class="btn block" ${n.myExtras >= s.maxExtras ? 'disabled' : ''} ${act('bribe', { catId: n.catId })}>💸 ${t('bribeBtn')} ${cost('propina')}</button>`
+      : `<p class="muted small">${t('bribeFirst')}</p>`;
+    return `<div class="card stack"><div class="center"><p class="muted small">${t('voteFor')}</p><h2 class="gold" style="font-size:1.6rem">${tx(n.title)}</h2></div>
+        <div class="opts">${opts}</div>${n.myVote ? `<p class="small center" style="color:var(--ok)">${t('voteSaved')}</p>` : ''}</div>
+      <div class="card stack"><h3>💸 ${t('bribe')}</h3>${bribe}</div>`;
+  }
+  if (n.type === 'poll') {
+    const two = n.options.length === 2;
+    const body = n.excluded
+      ? `<p class="center">${t('excluded')}</p>`
+      : `<div class="opts ${two ? 'two' : ''}">${n.options.map((o) => `<button class="btn ${n.myAnswer === o.id ? 'on' : ''}" aria-pressed="${n.myAnswer === o.id}" ${act('send', { action: 'pollAnswer', pollId: n.pollId, option: o.id })}>${tx(o)}</button>`).join('')}</div>
+         ${n.myAnswer ? `<p class="small center" style="color:var(--ok)">${t('answered')}</p>` : ''}`;
+    return `<div class="card stack"><div class="center"><h2 style="font-size:1.35rem">${tx(n.title)}</h2>${n.sub ? `<p class="muted" style="margin-top:6px">${tx(n.sub)}</p>` : ''}</div>${body}</div>
+      ${n.kind === 'correio' ? viewReveal() : ''}`;
+  }
+  if (n.type === 'reveal') return `<div class="card hero"><h2 style="font-size:1.3rem">${tx(n.title)}</h2></div>${viewReveal()}`;
+  if (n.type === 'mata') {
+    return `<div class="card stack"><p class="muted small center">${t('mataQ', n.i + 1, n.total)}</p><h2 class="center" style="font-size:1.4rem">${tx(n.q)}</h2>
+      <div class="opts two">
+        <button class="btn" ${act('send', { action: 'mataPick', choice: n.a.id })}>${esc(n.a.name)}</button>
+        <button class="btn" ${act('send', { action: 'mataPick', choice: n.b.id })}>${esc(n.b.name)}</button>
+      </div></div>`;
+  }
+  const k = n.mode === 'lobby' ? 'waitLobby' : n.mode === 'mataDone' ? 'mataDone' : 'waitTv';
+  return `<div class="card hero"><h2>${t(k)}</h2><p class="muted" style="margin-top:10px">${t(k + 'Sub')}</p></div>`;
+}
+
+function viewReveal() {
+  return `<div class="card stack"><p class="muted small">${t('revealSub')}</p><button class="btn block" ${act('send', { action: 'revelar' })}>🔍 ${t('revealAuthor')} ${cost('revelar')}</button></div>`;
+}
+
+function playerSelect(id, s, includeMe) {
+  return `<select id="${id}"><option value="">${t('pick')}</option>${s.players.filter((p) => includeMe || p.id !== s.me.id).map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}</select>`;
+}
+
+function viewMischief(s) {
+  const revealed = s.cats.filter((c) => c.status === 'revealed' && !c.custom);
+  const snitch = revealed.length
+    ? revealed.map((c) => `<div class="line"><div class="grow"><strong>${tx(c)}</strong><br><span class="muted small">${t('votesYou', c.votesForMe)}</span></div>
+        ${c.dedoUsed ? `<span class="tag">${t('used')}</span>` : c.votesForMe > 0 ? `<button class="btn sm" ${act('send', { action: 'dedoduro', catId: c.id })}>${t('discover')} ${cost('dedoduro')}</button>` : ''}</div>`).join('')
+    : `<p class="muted small">${t('snitchNone')}</p>`;
+  const buy = s.purchase ? '' : `<div class="card stack"><h3>💳 ${t('buyT')}</h3><p class="muted small">${t('buyS', s.buy.reais, s.buy.credits, s.buy.max, s.me.bought)}</p>
+      ${s.me.bought >= s.buy.max ? `<p class="small">${t('buyMax')}</p>` : `<button class="btn block" ${act('send', { action: 'buy' })}>${t('buyBtn')}</button>`}</div>`;
+  return `
+    <div class="card stack"><div class="row"><h3 class="grow">💌 ${t('mailT')}</h3>${cost('correio')}</div><p class="muted small">${t('mailS')}</p>
+      <textarea id="mailText" maxlength="220" placeholder="${t('mailPh')}" aria-label="${t('mailT')}"></textarea>
+      <button class="btn primary block" ${act('mail')}>${t('send')}</button></div>
+    <div class="card stack"><div class="row"><h3 class="grow">🕵️ ${t('snitchT')}</h3>${cost('dedoduro')}</div><p class="muted small">${t('snitchS', s.rules.dedoSeconds)}</p>${snitch}</div>
+    <div class="card stack"><div class="row"><h3 class="grow">⚖️ ${t('courtT')}</h3>${cost('tribunal')}</div><p class="muted small">${t('courtS', s.rules.tribunal)}</p>
+      <div><label for="courtWho">${t('courtWho')}</label>${playerSelect('courtWho', s, false)}</div>
+      <textarea id="courtText" maxlength="220" placeholder="${t('courtPh')}" aria-label="${t('courtT')}"></textarea>
+      <button class="btn primary block" ${act('court')}>${t('send')}</button></div>
+    <div class="card stack"><div class="row"><h3 class="grow">🎯 ${t('sabT')}</h3>${cost('sabotagem')}</div><p class="muted small">${t('sabS')}</p>
+      <div><label for="sabWho">${t('sabWho')}</label>${playerSelect('sabWho', s, false)}</div>
+      <input type="text" id="sabText" maxlength="90" placeholder="${t('sabPh')}" aria-label="${t('sabT')}">
+      <button class="btn primary block" ${act('sab')}>${t('send')}</button></div>
+    <div class="card stack"><div class="row"><h3 class="grow">🚫 ${t('vetoT')}</h3><span class="tag ${s.me.vetoUsed ? '' : 'done'}">${t(s.me.vetoUsed ? 'vetoGone' : 'vetoOk')}</span></div><p class="muted small">${t('vetoS')}</p></div>
+    <div class="card stack"><h3>🏛️ ${t('impT')}</h3><p class="muted small">${t('impS')}</p>
+      <button class="btn danger block" ${s.me.impeachUsed ? 'disabled' : ''} ${act('send', { action: 'impeach' })}>${t('impBtn')}</button></div>
+    ${buy}`;
+}
+
+function viewGames(s) {
+  const open = s.bolao.status === 'open';
+  const pool = s.cats.map((c) => {
+    const pick = s.bolao.picks[c.id] || '';
+    if (open) {
+      return `<div><label for="pool_${c.id}">${tx(c)}</label><select id="pool_${c.id}" data-fresh data-change="pool" data-cat="${esc(c.id)}">
+        <option value="">${t('pick')}</option>${(c.options || []).map((o) => `<option value="${esc(o.id)}" ${o.id === pick ? 'selected' : ''}>${tx(o)}</option>`).join('')}</select></div>`;
+    }
+    const win = c.winners ? ` · <span class="gold">${t('winner')}: ${c.winners.map(tx).join(', ') || '—'}</span>` : '';
+    return `<div class="line"><div class="grow"><strong>${tx(c)}</strong><span class="small">${win}</span></div></div>`;
+  }).join('');
+  const b = s.bingo;
+  const bingo = b
+    ? `<p class="muted small">${t('bingoS')}</p><div class="bingo">${b.cells.map((c, i) => `<button class="${b.marks[i] ? 'on' : ''}" aria-pressed="${b.marks[i]}" ${act('send', { action: 'bingoMark', i })}>${tx(c)}</button>`).join('')}</div>
+       ${b.claimed ? `<p class="small" style="color:var(--ok)">${t('bingoWait')}</p>` : `<button class="btn primary block" ${b.line ? '' : 'disabled'} ${act('send', { action: 'bingoClaim' })}>${t('bingoBtn')}</button>`}`
+    : `<p class="muted small">${t('bingoOff')}</p>`;
+  return `
+    <div class="card stack"><div class="row"><h3 class="grow">🎰 ${t('poolT')}</h3><span class="price">${t('pot')}: R$ ${s.pot}</span></div>
+      <p class="muted small">${open ? t('poolOpen') : t('poolLocked', s.bolao.score)}</p>${pool}</div>
+    <div class="card stack"><h3>🎱 ${t('bingoT')}</h3>${bingo}</div>
+    <div class="card stack"><h3>⏳ ${t('capT')}</h3><p class="muted small">${t('capS')}</p>
+      <textarea id="capText" maxlength="300" placeholder="${t('capPh')}" aria-label="${t('capT')}">${esc(s.capsule)}</textarea>
+      <button class="btn block" ${act('capsule')}>${t('save')}</button></div>`;
+}
+
+function viewInbox(s) {
+  if (!s.inbox.length) return `<div class="card"><p class="muted">${t('inboxEmpty')}</p></div>`;
+  return `<div class="card">${s.inbox.map((m) => `<div class="msg">${tx(m)}</div>`).join('')}</div>`;
+}
+
+function render() {
+  document.documentElement.lang = lang === 'en' ? 'en' : 'pt-BR';
+  if (!token || !state) { paint(app, viewJoin()); return; }
+  const s = state;
+  const unread = s.inbox.length && s.inbox[0].id !== seenInbox;
+  const tabs = [['now', '🎬', 'tabNow'], ['mischief', '😈', 'tabMischief'], ['games', '🎲', 'tabGames'], ['inbox', '🔔', 'tabInbox']];
+  const body = tab === 'now' ? viewNow(s) : tab === 'mischief' ? viewMischief(s) : tab === 'games' ? viewGames(s) : viewInbox(s);
+  paint(app, `
+    <header class="top"><div class="wrap"><span class="brand">JACK AWARDS</span><span class="who">${esc(s.me.name)}</span>
+      <span class="credits" aria-label="${s.me.credits} ${t('credits')}">💰 ${s.me.credits}</span></div></header>
+    <main class="wrap stack">${viewAlerts(s)}${body}
+      <p class="center"><button class="btn ghost sm" ${act('lang', { lang: lang === 'pt' ? 'en' : 'pt' })}>🌐 ${t('lang')}</button></p></main>
+    <nav class="nav" aria-label="Menu">${tabs.map(([id, ico, key]) => `<button class="${tab === id ? 'on' : ''}" ${tab === id ? 'aria-current="page"' : ''} ${act('tab', { tab: id })}><span class="ico" aria-hidden="true">${ico}</span>${t(key)}${id === 'inbox' && unread ? '<span class="dot" aria-label="novo"></span>' : ''}</button>`).join('')}</nav>`);
+  tick();
+}
+
+// ------------------------------------------------------------ ações
+
+async function refresh() {
+  if (!token) return;
+  try {
+    const s = await request('GET', '/api/state', headers());
+    const prev = state;
+    state = s;
+    if (s.me.lang !== lang) lang = s.me.lang;
+    if (prev && s.inbox.length && (!prev.inbox.length || prev.inbox[0].id !== s.inbox[0].id)) {
+      toast(s.inbox[0][lang] || s.inbox[0].pt);
+      if (navigator.vibrate) navigator.vibrate(120);
+    }
+    if (tab === 'inbox' && s.inbox.length) { seenInbox = s.inbox[0].id; localStorage.setItem('jack.seen', seenInbox); }
+    render();
+  } catch (e) {
+    if (e.status === 401) { token = ''; state = null; localStorage.removeItem('jack.token'); render(); }
+  }
+}
+
+async function send(args, okText) {
+  if (busy) return false;
+  busy = true;
+  try {
+    await request('POST', '/api/act', headers(), args);
+    if (okText) toast(okText);
+    await refresh();
+    return true;
+  } catch (e) {
+    const err = e.data && e.data.error;
+    toast(err ? err[lang] || err.pt : e.message, true);
+    return false;
+  } finally { busy = false; }
+}
+
+const val = (id) => { const el = document.getElementById(id); return el ? el.value.trim() : ''; };
+const clear = (...ids) => ids.forEach((id) => { const el = document.getElementById(id); if (el) { el.value = ''; el.blur(); } });
+
+const ACTIONS = {
+  tab(a) { tab = a.tab; window.scrollTo(0, 0); if (tab === 'inbox' && state && state.inbox.length) { seenInbox = state.inbox[0].id; localStorage.setItem('jack.seen', seenInbox); } render(); },
+  async lang(a) {
+    lang = a.lang; localStorage.setItem('jack.lang', lang);
+    if (token && state) { state.me.lang = lang; await send({ action: 'setLang', lang }); }
+    app.__html = ''; render();
+  },
+  async join() {
+    try {
+      const r = await request('POST', '/api/join', {}, { name: val('joinName'), lang, code: val('joinCode') });
+      token = r.token; localStorage.setItem('jack.token', token); needCode = false;
+      await refresh();
+    } catch (e) {
+      const err = e.data && e.data.error;
+      if (e.data && e.data.needCode) { needCode = true; app.__html = ''; render(); }
+      toast(err ? err[lang] || err.pt : e.message, true);
+    }
+  },
+  send(a) { send(a); },
+  bribe(a) { send({ action: 'propina', catId: a.catId, target: val('bribeTarget') }, '💸'); },
+  async mail() { if (await send({ action: 'correio', text: val('mailText') }, t('sent'))) clear('mailText'); },
+  async court() { if (await send({ action: 'tribunal', target: val('courtWho'), text: val('courtText') }, t('sent'))) clear('courtText', 'courtWho'); },
+  async sab() { if (await send({ action: 'sabotagem', target: val('sabWho'), text: val('sabText') }, t('sent'))) clear('sabText', 'sabWho'); },
+  capsule() { send({ action: 'capsule', text: val('capText') }, t('saved')); },
+  async copyPix() {
+    const code = (document.getElementById('pixCode') || {}).textContent || '';
+    try { await navigator.clipboard.writeText(code); toast(t('copied')); }
+    catch (e) { const r = document.createRange(); r.selectNodeContents(document.getElementById('pixCode')); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); }
+  },
+};
+
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-act]');
+  if (!b || b.disabled) return;
+  const fn = ACTIONS[b.dataset.act];
+  if (fn) fn(JSON.parse(b.dataset.json || '{}'));
+});
+document.addEventListener('change', (e) => {
+  const el = e.target;
+  if (el.dataset.change === 'pool' && el.value) { el.blur(); send({ action: 'bolaoPick', catId: el.dataset.cat, target: el.value }); }
+});
+document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.id && e.target.id.startsWith('join')) ACTIONS.join(); });
+document.addEventListener('focusout', () => setTimeout(render, 50));
+
+render();
+refresh();
+// Com a tela apagada ou em outra aba não pergunta nada ao servidor; ao voltar, atualiza na hora.
+setInterval(() => { if (!document.hidden) refresh(); }, 1100);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+setInterval(tick, 250);
+</script>
+</body>
+</html>

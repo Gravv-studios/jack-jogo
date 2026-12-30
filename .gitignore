@@ -1,0 +1,8 @@
+# Partida em andamento, senha do painel, chave Pix e nomes dos jogadores: nunca vão para o repositório.
+data/
+node_modules/
+.env
+.env.*
+.vercel/
+*.log
+.DS_Store

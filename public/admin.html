@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0a10">
+<title>Jack Awards — Apresentador</title>
+<link rel="stylesheet" href="/style.css">
+<style>
+  .wrap { max-width: 720px; margin: 0 auto; padding: 12px 12px 60px; }
+  .head { display: flex; align-items: center; gap: 10px; padding: 6px 0 12px; }
+  .head h1 { font-size: 1.2rem; color: var(--gold); letter-spacing: 0.06em; }
+  details.card { padding: 0; }
+  details.card > summary { list-style: none; cursor: pointer; padding: 14px 16px; font-family: var(--display); font-size: 1.15rem; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+  details.card > summary::-webkit-details-marker { display: none; }
+  details.card > summary::after { content: '＋'; margin-left: auto; color: var(--muted); font-family: var(--body); }
+  details.card[open] > summary::after { content: '－'; }
+  details.card > .in { padding: 0 16px 16px; }
+  .item { padding: 12px 0; border-top: 1px solid var(--line); }
+  .item:first-child { border-top: 0; padding-top: 0; }
+  .urgent { border-color: var(--gold-deep); }
+  h4 { margin: 16px 0 8px; font-size: 0.8rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--gold); }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .check { display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); cursor: pointer; }
+  .check input { width: 18px; height: 18px; accent-color: var(--gold); }
+  .num { font-variant-numeric: tabular-nums; }
+  textarea.list { min-height: 150px; font-size: 14px; }
+</style>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+<script src="/shared.js"></script>
+<script>
+'use strict';
+const app = document.getElementById('app');
+let pin = localStorage.getItem('jack.pin') || '';
+let state = null;
+let badPin = false;
+const headers = () => ({ 'x-pin': pin });
+const STATUS = { pending: ['aguardando', ''], voting: ['VOTANDO', 'live'], closed: ['fechada', 'live'], revealed: ['revelada', 'done'] };
+const TYPE = { correio: '💌 Correio Anônimo', tribunal: '⚖️ Tribunal', sabotagem: '🎯 Sabotagem' };
+const btn = (label, action, args, cls) => `<button class="btn sm ${cls || ''}" ${act('do', Object.assign({ action }, args || {}))}>${label}</button>`;
+const lines = (list) => list.map((x) => (x.en && x.en !== x.pt ? `${x.pt} | ${x.en}` : x.pt)).join('\n');
+
+function viewLogin() {
+  return `<div class="card stack" style="margin-top:20vh"><h2 class="gold">Painel do apresentador</h2>
+    <p class="muted small">A senha aparece na janela do Terminal que abriu quando você iniciou o jogo no Mac.</p>
+    ${badPin ? `<p style="color:var(--danger)">${esc(badPin === true ? 'Senha incorreta.' : badPin)}</p>` : ''}
+    <div><label for="pin">Senha do painel</label><input type="password" id="pin" inputmode="numeric" autocomplete="off"></div>
+    <button class="btn primary block" ${act('login')}>Entrar</button></div>`;
+}
+
+function viewPending(s) {
+  let h = '';
+  for (const x of s.purchases) {
+    h += `<div class="item stack"><p>💳 <strong>${esc(x.name)}</strong> diz que pagou R$ ${s.settings.buy.reais}. Confira no app do banco.</p>
+      <div class="row">${btn('Confirmar Pix', 'purchase', { id: x.id, ok: true }, 'primary')}${btn('Não achei', 'purchase', { id: x.id, ok: false })}</div></div>`;
+  }
+  for (const c of s.bingo.claims) {
+    h += `<div class="item stack"><p>🎱 <strong>${esc(c.name)}</strong> gritou bingo. Aconteceu mesmo?</p>
+      <div class="row">${btn('Confirmar', 'bingoConfirm', { id: c.id, ok: true }, 'primary')}${btn('Negar', 'bingoConfirm', { id: c.id, ok: false })}</div></div>`;
+  }
+  for (const x of s.queue) {
+    const who = x.type === 'tribunal' ? `${esc(x.author)} processa ${esc(x.target)}` : x.target ? `alvo: ${esc(x.target)}` : 'autor escondido';
+    if (x.status === 'pending') {
+      h += `<div class="item stack"><p><span class="tag">${TYPE[x.type]}</span> <span class="muted small">${who}</span></p><p><strong>${esc(x.text)}</strong></p>
+        <div><label for="en_${x.id}">Tradução em inglês (opcional, pro telão)</label><input type="text" id="en_${x.id}" maxlength="220"></div>
+        <div class="row"><button class="btn sm primary" ${act('approve', { id: x.id })}>Aprovar</button>${btn('Barrar e devolver créditos', 'queueReject', { id: x.id })}</div></div>`;
+    } else {
+      h += `<div class="item stack"><p><span class="tag done">aprovado</span> <span class="tag">${TYPE[x.type]}</span> <span class="muted small">${who}</span></p><p><strong>${esc(x.text)}</strong>${x.textEn ? `<br><span class="muted small">${esc(x.textEn)}</span>` : ''}</p>
+        <div class="row">${btn('Mostrar no telão', 'queueShow', { id: x.id }, 'primary')}${btn('Barrar', 'queueReject', { id: x.id })}</div></div>`;
+    }
+  }
+  return h ? `<section class="card urgent"><h3>🔔 Esperando você</h3><div style="margin-top:12px">${h}</div></section>` : '';
+}
+
+function viewLive(s) {
+  const st = s.stage;
+  let h = '';
+  if (st.mode === 'category') {
+    const c = s.categories.find((x) => x.id === st.catId);
+    if (c) {
+      h += `<p><strong>${esc(c.pt)}</strong> <span class="tag ${STATUS[c.status][1]}">${STATUS[c.status][0]}</span></p>`;
+      if (c.status === 'voting') h += `<p class="muted small">${c.voted} de ${c.total} votaram${c.missing.length ? ' · faltam: ' + esc(c.missing.join(', ')) : ''} · ${c.extras} voto(s) comprado(s)</p><div class="row">${btn('Fechar votação', 'catClose', { catId: c.id }, 'primary')}</div>`;
+      if (c.status === 'closed') h += `<div class="row">${btn('Mostrar top 3', 'catTop3', { catId: c.id })}${btn('🏆 Revelar vencedor', 'catReveal', { catId: c.id }, 'primary')}</div>`;
+    }
+  } else if (st.mode === 'poll' && s.poll) {
+    h += `<p><strong>${esc(s.poll.title.pt)}</strong></p>`;
+    h += s.poll.status === 'open'
+      ? `<p class="muted small">${s.poll.answered} de ${s.poll.total} responderam</p><div class="row">${btn('Fechar e mostrar resultado', 'pollClose', {}, 'primary')}</div>`
+      : `<p class="muted small">Resultado no telão.</p>`;
+  } else if (st.mode === 'surprise') {
+    h += st.step === 'tease' ? `<p>Categoria surpresa anunciada. O alvo ainda pode vetar.</p><div class="row">${btn('🏆 Revelar vencedor', 'surpriseReveal', {}, 'primary')}</div>` : '<p class="muted small">Categoria surpresa revelada.</p>';
+  } else if (st.mode === 'mata') {
+    h += `<p>Mata-Mata rodando: ${s.mata.done} de ${s.players.length} terminaram.</p><div class="row">${btn('Encerrar e mostrar ranking', 'mataEnd', {}, 'primary')}</div>`;
+  } else {
+    h += `<p class="muted small">${{ lobby: 'Tela de entrada com QR Code.', ranking: 'Ranking no telão.', text: 'Texto no telão.' }[st.mode] || ''}</p>`;
+  }
+  return `<section class="card stack"><h3>🎬 Agora no telão</h3>${h}
+    <div class="row">${btn('Tela de entrada', 'stage', { mode: 'lobby' })}${btn('Ranking de créditos', 'stage', { mode: 'ranking', kind: 'credits' })}${btn('Corrupto do Ano', 'stage', { mode: 'ranking', kind: 'corrupto' })}</div></section>`;
+}
+
+function viewCeremony(s) {
+  const rows = s.categories.map((c) => {
+    let b = '';
+    if (c.status === 'pending') b = btn('Abrir votação', 'catOpen', { catId: c.id }, 'primary');
+    if (c.status === 'voting') b = btn('Fechar votação', 'catClose', { catId: c.id }, 'primary');
+    if (c.status === 'closed') b = btn('Top 3', 'catTop3', { catId: c.id }) + btn('Revelar', 'catReveal', { catId: c.id }, 'primary');
+    if (c.status === 'revealed') b = btn('Mostrar de novo', 'catShow', { catId: c.id });
+    return `<div class="item"><div class="row"><div class="grow"><strong>${esc(c.pt)}</strong>${c.surprise ? ' <span class="tag">surpresa</span>' : ''}${c.custom ? ' <span class="tag">opções próprias</span>' : ''}<br>
+      <span class="tag ${STATUS[c.status][1]}">${STATUS[c.status][0]}</span> ${c.status === 'voting' ? `<span class="muted small num">${c.voted}/${c.total}</span>` : ''}</div>${b}</div></div>`;
+  }).join('');
+  const bo = s.bolao;
+  return `<details class="card" id="dCer" open><summary>🏆 Cerimônia</summary><div class="in">${rows}
+    <h4>Bolão</h4>
+    <p class="muted small">Apostas ${bo.status === 'open' ? 'abertas' : 'fechadas'} · ${bo.picked} de ${s.players.length} já apostaram. Abrir a primeira categoria fecha as apostas sozinho.</p>
+    <div class="row" style="margin-top:8px">${bo.status === 'open' ? btn('Fechar apostas', 'bolaoStatus', { status: 'locked' }) : btn('Reabrir apostas', 'bolaoStatus', { status: 'open' })}
+      ${btn('Ranking no telão', 'stage', { mode: 'ranking', kind: 'bolao' })}${bo.paid ? '<span class="tag done">prêmios pagos</span>' : btn('Pagar prêmios (+5/+3/+2)', 'bolaoPay', {}, 'primary')}</div>
+  </div></details>`;
+}
+
+function viewGames(s) {
+  const checks = s.players.map((p) => `<label class="check"><input type="checkbox" id="pd_${p.id}" value="${esc(p.id)}">${esc(p.name)}</label>`).join('');
+  const nunca = s.content.eununca.map((x, i) => `<div class="item"><div class="row"><span class="grow small">${esc(x.pt)}</span>${btn('Lançar', 'eununca', { i })}</div></div>`).join('');
+  const quotes = s.content.quotes.map((q) => `<div class="item"><div class="row"><span class="grow small">“${esc(q.text)}” — <strong>${esc(q.author)}</strong> ${q.used ? '<span class="tag done">usada</span>' : ''}</span>${btn('Lançar', 'quoteStart', { id: q.id })}${btn('✕', 'quoteDelete', { id: q.id })}</div></div>`).join('');
+  return `<details class="card" id="dGames"><summary>🎮 Jogos</summary><div class="in">
+    <h4>Paredão</h4><p class="muted small">Marque 3 pessoas, ou não marque ninguém pra sortear. O eliminado fica sem votar na próxima categoria.</p>
+    <div class="row" style="margin:8px 0">${checks}</div><button class="btn sm primary" ${act('paredao')}>Abrir Paredão</button>
+
+    <h4>Mata-Mata</h4><p class="muted small">Cada um recebe duplas de amigos e escolhe um por pergunta. No fim sai o ranking geral.</p>
+    <div class="row" style="margin-top:8px">${s.mata.active ? btn('Encerrar e mostrar ranking', 'mataEnd', {}, 'primary') : btn('Começar Mata-Mata', 'mataStart', {}, 'primary')}${btn('Ranking no telão', 'stage', { mode: 'ranking', kind: 'mata' })}</div>
+
+    <h4>Bingo do Rolê</h4><p class="muted small">Roda em paralelo a noite toda, na aba Jogos do celular. ${s.bingo.active ? '<span class="tag live">valendo</span>' : ''}</p>
+    <div class="row" style="margin-top:8px">${s.bingo.active ? btn('Encerrar Bingo', 'bingoStop') : btn('Começar Bingo', 'bingoStart', {}, 'primary')}</div>
+
+    <h4>Eu Nunca</h4>${nunca}
+
+    <h4>Quem Disse Isso?</h4><p class="muted small">O autor precisa estar no jogo com o mesmo nome. Quem acerta pontua.</p>
+    ${quotes}
+    <div class="stack" style="margin-top:8px"><input type="text" id="qText" placeholder="A frase" maxlength="220" aria-label="Frase">
+      <input type="text" id="qEn" placeholder="Tradução em inglês (opcional)" maxlength="220" aria-label="Tradução">
+      <input type="text" id="qAuthor" placeholder="Quem disse (nome igual ao do jogo)" maxlength="30" aria-label="Autor">
+      <div class="row"><button class="btn sm" ${act('quoteAdd')}>Adicionar frase</button>${btn('Placar no telão', 'stage', { mode: 'ranking', kind: 'quiz' })}${btn('Premiar campeão (+3)', 'quizPay')}</div></div>
+
+    <h4>Enquete livre</h4>
+    <div class="stack"><input type="text" id="pPt" placeholder="Pergunta" maxlength="160" aria-label="Pergunta">
+      <input type="text" id="pEn" placeholder="Pergunta em inglês (opcional)" maxlength="200" aria-label="Pergunta em inglês">
+      <textarea id="pOpts" placeholder="Uma opção por linha: português | inglês&#10;Deixe vazio pra votar nos jogadores" aria-label="Opções"></textarea>
+      <button class="btn sm primary" ${act('pollCustom')}>Lançar enquete</button></div>
+
+    <h4>Texto no telão</h4>
+    <div class="stack"><input type="text" id="tPt" placeholder="Texto grande" maxlength="140" aria-label="Texto">
+      <input type="text" id="tEn" placeholder="Em inglês (opcional)" maxlength="180" aria-label="Texto em inglês">
+      <button class="btn sm" ${act('text')}>Mostrar</button></div>
+  </div></details>`;
+}
+
+function viewPlayers(s) {
+  const rows = s.players.map((p) => `<div class="item"><div class="row"><div class="grow"><strong>${esc(p.name)}</strong> ${p.lang === 'en' ? '🇺🇸' : ''} ${p.silenced ? '<span class="tag live">eliminado</span>' : ''}<br>
+      <span class="muted small num">💰 ${p.credits} · gastou ${p.spent} · comprou ${p.bought}x · código de retorno ${esc(p.code)}</span></div>
+      ${btn('+1', 'credit', { playerId: p.id, amount: 1 })}${btn('+2', 'credit', { playerId: p.id, amount: 2 })}${btn('+3', 'credit', { playerId: p.id, amount: 3 })}${btn('−1', 'credit', { playerId: p.id, amount: -1 })}
+      <button class="btn sm danger" ${act('removePlayer', { playerId: p.id, name: p.name })}>Tirar</button></div></div>`).join('');
+  return `<details class="card" id="dPlayers"><summary>👥 Jogadores (${s.players.length})</summary><div class="in">
+    <p class="muted small" style="margin-bottom:8px">Use +2 pra mico voluntário e +3 pra quem ganhar um jogo ao vivo. Se alguém perder o acesso, a pessoa entra de novo com o mesmo nome e o código de retorno.</p>
+    ${rows || '<p class="muted">Ninguém entrou ainda.</p>'}</div></details>`;
+}
+
+function viewConfig(s) {
+  const st = s.settings;
+  const cats = s.categories.filter((c) => !c.surprise).map((c) => `<div class="item stack">
+      <div class="grid2"><input type="text" id="cPt_${c.id}" value="${esc(c.pt)}" maxlength="80" aria-label="Nome da categoria"><input type="text" id="cEn_${c.id}" value="${esc(c.en)}" maxlength="120" aria-label="Nome em inglês"></div>
+      <div class="row"><button class="btn sm" ${act('catEdit', { catId: c.id })}>Salvar</button><button class="btn sm" ${act('catRedo', { catId: c.id, name: c.pt })}>Zerar votos</button><button class="btn sm danger" ${act('catDelete', { catId: c.id, name: c.pt })}>Excluir</button></div></div>`).join('');
+  const names = { correio: 'Correio Anônimo', propina: 'Propina', tribunal: 'Tribunal', habeas: 'Habeas Corpus', dedoduro: 'Dedo-Duro', revelar: 'Revelar autor', sabotagem: 'Sabotagem' };
+  const prices = Object.keys(st.prices).map((k) => `<div><label for="pr_${k}">${names[k]}</label><input type="number" id="pr_${k}" value="${st.prices[k]}" min="0" max="50"></div>`).join('');
+  return `<details class="card" id="dConfig"><summary>⚙️ Configuração</summary><div class="in">
+    <h4>Categorias</h4>${cats}
+    <div class="stack" style="margin-top:12px"><input type="text" id="ncPt" placeholder="Nova categoria" maxlength="80" aria-label="Nova categoria">
+      <input type="text" id="ncEn" placeholder="Nome em inglês" maxlength="120" aria-label="Nome em inglês">
+      <textarea id="ncOpts" placeholder="Opções próprias (ex.: Treta do Ano), uma por linha: português | inglês&#10;Deixe vazio pra votar nos jogadores" aria-label="Opções"></textarea>
+      <button class="btn sm primary" ${act('catAdd')}>Adicionar categoria</button></div>
+
+    <h4>Pix das compras de crédito</h4>
+    <p class="muted small">Chave exatamente como cadastrada no banco: celular com +55 e DDD (ex.: +5511999998888), CPF só com números, e-mail em minúsculas ou chave aleatória. Teste escaneando o QR antes da festa: o app do banco mostra seu nome antes de confirmar.</p>
+    <div class="stack" style="margin-top:8px"><input type="text" id="pixKey" value="${esc(st.pix.key)}" placeholder="Chave Pix" maxlength="80" aria-label="Chave Pix" autocomplete="off">
+      <div class="grid2"><input type="text" id="pixName" value="${esc(st.pix.name)}" placeholder="Seu nome (como no banco)" maxlength="25" aria-label="Nome"><input type="text" id="pixCity" value="${esc(st.pix.city)}" placeholder="Cidade" maxlength="15" aria-label="Cidade"></div>
+      <button class="btn sm primary" ${act('savePix')}>Salvar Pix</button></div>
+
+    <h4>Créditos</h4>
+    <div class="grid3">
+      <div><label for="sStart">Iniciais</label><input type="number" id="sStart" value="${st.startCredits}" min="0" max="100"></div>
+      <div><label for="sAux">Auxílio (ao zerar)</label><input type="number" id="sAux" value="${st.auxilio}" min="0" max="50"></div>
+      <div><label for="sMax">Compras por pessoa</label><input type="number" id="sMax" value="${st.buy.max}" min="0" max="20"></div>
+      <div><label for="sReais">Preço (R$)</label><input type="number" id="sReais" value="${st.buy.reais}" min="1" max="500"></div>
+      <div><label for="sCred">Créditos por compra</label><input type="number" id="sCred" value="${st.buy.credits}" min="1" max="100"></div>
+    </div>
+    <h4>Preços das maldades</h4><div class="grid3">${prices}</div>
+    <p class="muted small" style="margin-top:8px">Créditos iniciais só valem pra quem entrar depois da mudança.</p>
+    <button class="btn sm primary" style="margin-top:8px" ${act('saveNumbers')}>Salvar créditos e preços</button>
+
+    <h4>Listas dos jogos</h4><p class="muted small">Uma por linha, no formato: português | inglês</p>
+    ${[['eununca', 'Eu Nunca'], ['matamata', 'Mata-Mata'], ['bingo', 'Bingo do Rolê (mínimo 9)']].map(([k, n]) => `<div class="stack" style="margin-top:10px"><label for="ct_${k}">${n}</label>
+      <textarea class="list" id="ct_${k}">${esc(lines(s.content[k]))}</textarea><button class="btn sm" ${act('saveContent', { kind: k })}>Salvar ${n.split(' (')[0]}</button></div>`).join('')}
+
+    <h4>Senha do painel</h4>
+    <div class="row"><input type="text" id="newPin" class="grow" style="width:auto" inputmode="numeric" placeholder="Nova senha (4 a 8 números)" maxlength="8" aria-label="Nova senha" autocomplete="off"><button class="btn sm" ${act('savePin')}>Trocar</button></div>
+
+    <h4>Zerar partida</h4><p class="muted small">Apaga jogadores, votos e créditos (${s.capsule} previsão(ões) na Cápsula também). Mantém categorias, listas e configurações. Use depois de testar, antes da festa.</p>
+    <button class="btn sm danger" style="margin-top:8px" ${act('reset')}>Zerar partida</button>
+  </div></details>`;
+}
+
+function render() {
+  if (!pin || !state) { paint(app, viewLogin()); return; }
+  const s = state;
+  paint(app, `<div class="head"><h1 class="grow">JACK AWARDS · apresentador</h1><span class="price num">Cofre R$ ${s.pot}</span></div>
+    <div class="stack">
+      <p class="muted small">Celulares entram em <strong>${esc(s.joinUrl.replace(/^https?:\/\//, ''))}</strong> · telão em <strong>/tv</strong> no Mac</p>
+      ${viewPending(s)}${viewLive(s)}${viewCeremony(s)}${viewGames(s)}${viewPlayers(s)}${viewConfig(s)}
+    </div>`);
+}
+
+async function refresh() {
+  if (!pin) return;
+  try { state = await request('GET', '/api/state?role=admin', headers()); badPin = false; }
+  catch (e) { if (e.status === 401) { pin = ''; state = null; badPin = e.message || true; localStorage.removeItem('jack.pin'); } }
+  render();
+}
+async function run(args, okText) {
+  try { await request('POST', '/api/admin', headers(), args); if (okText) toast(okText); await refresh(); return true; }
+  catch (e) { toast(e.message, true); return false; }
+}
+const val = (id) => { const el = document.getElementById(id); return el ? el.value.trim() : ''; };
+const clear = (...ids) => ids.forEach((id) => { const el = document.getElementById(id); if (el) el.value = ''; });
+
+const ACTIONS = {
+  async login() { pin = val('pin'); localStorage.setItem('jack.pin', pin); await refresh(); },
+  do(a) { run(a); },
+  approve(a) { run({ action: 'queueApprove', id: a.id, textEn: val('en_' + a.id) }); },
+  paredao() {
+    const ids = [...document.querySelectorAll('input[id^="pd_"]:checked')].map((el) => el.value);
+    run({ action: 'paredao', ids }).then((ok) => { if (ok) document.querySelectorAll('input[id^="pd_"]').forEach((el) => { el.checked = false; }); });
+  },
+  async quoteAdd() { if (await run({ action: 'quoteAdd', text: val('qText'), textEn: val('qEn'), author: val('qAuthor') }, 'Frase adicionada.')) clear('qText', 'qEn', 'qAuthor'); },
+  async pollCustom() { if (await run({ action: 'pollCustom', pt: val('pPt'), en: val('pEn'), options: val('pOpts') })) clear('pPt', 'pEn', 'pOpts'); },
+  async text() { if (await run({ action: 'stage', mode: 'text', pt: val('tPt'), en: val('tEn') })) clear('tPt', 'tEn'); },
+  removePlayer(a) { if (confirm(`Tirar ${a.name} do jogo? Os créditos dele(a) somem.`)) run({ action: 'playerRemove', playerId: a.playerId }); },
+  catEdit(a) { run({ action: 'catEdit', catId: a.catId, pt: val('cPt_' + a.catId), en: val('cEn_' + a.catId) }, 'Categoria salva.'); },
+  catRedo(a) { if (confirm(`Zerar os votos de "${a.name}" e refazer a categoria?`)) run({ action: 'catRedo', catId: a.catId }); },
+  catDelete(a) { if (confirm(`Excluir a categoria "${a.name}"?`)) run({ action: 'catDelete', catId: a.catId }); },
+  async catAdd() { if (await run({ action: 'catAdd', pt: val('ncPt'), en: val('ncEn'), options: val('ncOpts') }, 'Categoria adicionada.')) clear('ncPt', 'ncEn', 'ncOpts'); },
+  savePix() { run({ action: 'settings', pix: { key: val('pixKey'), name: val('pixName'), city: val('pixCity') } }, 'Pix salvo.'); },
+  saveNumbers() {
+    const prices = {};
+    document.querySelectorAll('input[id^="pr_"]').forEach((el) => { prices[el.id.slice(3)] = el.value; });
+    run({ action: 'settings', prices, startCredits: val('sStart'), auxilio: val('sAux'), buyMax: val('sMax'), buyReais: val('sReais'), buyCredits: val('sCred') }, 'Salvo.');
+  },
+  saveContent(a) { run({ action: 'content', kind: a.kind, text: val('ct_' + a.kind) }, 'Lista salva.'); },
+  async savePin() {
+    const next = val('newPin');
+    if (await run({ action: 'settings', pin: next }, 'Senha trocada.')) { pin = next; localStorage.setItem('jack.pin', pin); clear('newPin'); }
+  },
+  reset() {
+    const word = prompt('Isso apaga jogadores, votos e créditos. Digite ZERAR para confirmar.');
+    if (word) run({ action: 'resetGame', confirm: word.trim().toUpperCase() }, 'Partida zerada.');
+  },
+};
+
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-act]');
+  if (!b || b.disabled) return;
+  const fn = ACTIONS[b.dataset.act];
+  if (fn) fn(JSON.parse(b.dataset.json || '{}'));
+});
+document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.id === 'pin') ACTIONS.login(); });
+document.addEventListener('focusout', () => setTimeout(render, 50));
+
+render();
+refresh();
+// Com a tela apagada ou em outra aba não pergunta nada ao servidor; ao voltar, atualiza na hora.
+setInterval(() => { if (!document.hidden) refresh(); }, 1200);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+</script>
+</body>
+</html>

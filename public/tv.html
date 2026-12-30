@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jack Awards — Telão</title>
+<link rel="stylesheet" href="/style.css">
+<style>
+  html, body { height: 100%; overflow: hidden; }
+  body { background: radial-gradient(120% 90% at 50% 0%, #241d3a 0%, #0b0a10 60%); }
+  #app { height: 100vh; display: grid; grid-template-rows: auto 1fr; }
+  .bar { display: flex; align-items: center; gap: 2vw; padding: 1.6vh 2.5vw; border-bottom: 1px solid var(--line); }
+  .bar .brand { font-family: var(--display); font-size: 3.2vh; letter-spacing: 0.14em; color: var(--gold); }
+  .bar .stat { margin-left: auto; font-size: 2.3vh; color: var(--muted); }
+  .bar .stat strong { color: var(--gold); font-variant-numeric: tabular-nums; }
+  .stage { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 3vh 5vw 13vh; min-height: 0; gap: 2.2vh; }
+  .stage-body { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2.2vh; width: 100%; }
+  .en { color: var(--muted); font-style: italic; }
+  .kicker { font-size: 2.6vh; letter-spacing: 0.22em; text-transform: uppercase; color: var(--gold); font-weight: 700; }
+  .kicker .en { font-size: 0.8em; letter-spacing: 0.12em; margin-left: 0.6em; text-transform: none; }
+  .title { font-family: var(--display); font-size: min(9vh, 6.2vw); line-height: 1.08; text-wrap: balance; max-width: 88vw; }
+  .title.long { font-size: min(6vh, 4.2vw); }
+  .title-en { font-size: min(3.6vh, 2.6vw); max-width: 80vw; }
+  .big { font-family: var(--display); font-size: min(15vh, 10vw); line-height: 1; color: var(--gold); text-shadow: 0 0 6vh rgba(232, 193, 90, 0.45); animation: pop 0.7s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
+  .huge { font-family: var(--display); font-size: 26vh; line-height: 1; color: var(--gold); font-variant-numeric: tabular-nums; }
+  .note { font-size: 2.8vh; }
+  .note .en { font-size: 0.82em; display: block; }
+  .chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 1.2vh 1vw; max-width: 82vw; }
+  .chip { padding: 1vh 1.6vw; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--line); font-size: 2.6vh; }
+  .finalists { display: flex; gap: 2vw; justify-content: center; flex-wrap: wrap; }
+  .finalist { min-width: 20vw; padding: 3.5vh 2vw; border-radius: 2vh; border: 1px solid var(--gold-deep); background: linear-gradient(180deg, #2c2512, #17151f); font-family: var(--display); font-size: 5vh; animation: pop 0.6s both; }
+  .finalist:nth-child(2) { animation-delay: 0.25s; } .finalist:nth-child(3) { animation-delay: 0.5s; }
+  .bars { width: min(70vw, 1100px); display: grid; gap: 1.4vh; }
+  .bar-row { display: grid; grid-template-columns: 26% 1fr 9%; align-items: center; gap: 1.2vw; font-size: 3vh; text-align: left; }
+  .bar-row .track { height: 3.4vh; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+  .bar-row .fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--gold-deep), var(--gold)); transition: width 0.9s ease; }
+  .bar-row .n { text-align: right; font-variant-numeric: tabular-nums; color: var(--gold); font-weight: 700; }
+  .rank { width: min(62vw, 980px); display: grid; gap: 0.9vh; }
+  .rank-row { display: grid; grid-template-columns: 6vh 1fr auto; align-items: center; gap: 1.5vw; padding: 1vh 1.6vw; border-radius: 1.4vh; background: var(--surface); border: 1px solid var(--line); font-size: 3vh; text-align: left; }
+  .rank-row:first-child { border-color: var(--gold); background: #2c2512; }
+  .rank-row .pos { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .rank-row .val { color: var(--gold); font-weight: 800; font-variant-numeric: tabular-nums; }
+  .lobby { display: grid; grid-template-columns: auto 1fr; gap: 5vw; align-items: center; text-align: left; max-width: 90vw; }
+  .lobby img { width: 44vh; height: 44vh; background: #fff; border-radius: 2vh; padding: 1.5vh; }
+  .lobby h1 { font-size: 11vh; line-height: 0.95; color: var(--gold); letter-spacing: 0.03em; }
+  .url { font-family: ui-monospace, Menlo, monospace; font-size: 3.6vh; color: var(--text); }
+  .joinbox { position: absolute; right: 2.5vw; bottom: 2.5vh; display: flex; align-items: center; gap: 1vw; padding: 1.2vh 1.2vw; border-radius: 1.6vh; background: rgba(23, 21, 31, 0.9); border: 1px solid var(--line); text-align: left; font-size: 1.9vh; }
+  .joinbox img { width: 9vh; height: 9vh; background: #fff; border-radius: 0.8vh; padding: 0.4vh; }
+  .flash { position: absolute; left: 2.5vw; bottom: 2.5vh; max-width: 62vw; padding: 1.6vh 2vw; border-radius: 1.6vh; background: #2a2638; border: 1px solid var(--gold-deep); font-size: 2.7vh; text-align: left; animation: slide 0.4s both; }
+  .flash .en { display: block; font-size: 0.8em; }
+  .verdict { font-family: var(--display); font-size: min(13vh, 9vw); line-height: 1; }
+  .verdict.bad { color: var(--danger); } .verdict.good { color: var(--ok); }
+  @keyframes pop { from { transform: scale(0.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  @keyframes slide { from { transform: translateY(3vh); opacity: 0; } to { transform: none; opacity: 1; } }
+</style>
+</head>
+<body>
+<div id="app"><header class="bar" id="bar"></header><main class="stage"><div class="stage-body" id="stage"></div><div id="over"></div></main></div>
+<script src="/shared.js"></script>
+<script>
+'use strict';
+const barEl = document.getElementById('bar');
+const stageEl = document.getElementById('stage');
+const overEl = document.getElementById('over');
+let state = null;
+let offline = false;
+
+// Português em destaque, inglês embaixo. Se os dois forem iguais (nomes), mostra uma vez só.
+const same = (o) => !o.en || o.en === o.pt;
+const title = (o) => `<h2 class="title ${o.pt.length > 60 ? 'long' : ''}">${esc(o.pt)}</h2>${same(o) ? '' : `<p class="en title-en">${esc(o.en)}</p>`}`;
+const kicker = (pt, en) => `<p class="kicker">${esc(pt)}<span class="en">${esc(en)}</span></p>`;
+const note = (pt, en) => `<p class="note">${pt}<span class="en">${en}</span></p>`;
+const names = (list) => list.map(esc).join(', ');
+
+function progress(done, total, missing) {
+  const wait = missing.length && missing.length <= 4
+    ? note(`Faltam: ${names(missing)}`, `Waiting for: ${names(missing)}`) : '';
+  return note(`<strong class="gold">${done} de ${total}</strong> já votaram`, `${done} of ${total} have voted`) + wait;
+}
+function bars(rows, suffix) {
+  const max = Math.max(1, ...rows.map((r) => r.n));
+  return `<div class="bars">${rows.map((r) => `<div class="bar-row"><span>${esc(r.pt)}${r.en && r.en !== r.pt ? ` <span class="en">${esc(r.en)}</span>` : ''}</span>
+    <span class="track"><span class="fill" style="display:block;width:${Math.round((r.n / max) * 100)}%"></span></span>
+    <span class="n">${suffix === '%' ? r.pct + '%' : r.n}</span></div>`).join('')}</div>`;
+}
+
+function viewLobby(s) {
+  return `<div class="lobby">
+      <img src="/api/qr/join.svg" alt="QR Code para entrar no jogo">
+      <div class="stack">
+        <h1>JACK<br>AWARDS</h1>
+        ${note('Aponte a câmera do celular pra entrar', 'Point your phone camera to join')}
+        <p class="url">${esc(s.joinUrl.replace(/^https?:\/\//, ''))}</p>
+        ${s.bolao === 'open' ? note('🎰 Bolão aberto: aposte nos vencedores na aba Jogos', '🎰 Betting Pool is open: pick the winners under the Games tab') : ''}
+      </div>
+    </div>
+    <div class="chips">${s.players.map((n) => `<span class="chip">${esc(n)}</span>`).join('') || '<span class="chip muted">Ninguém entrou ainda · Nobody joined yet</span>'}</div>`;
+}
+
+function viewCategory(s) {
+  if (s.step === 'voting') return kicker('Votação aberta', 'Voting open') + title(s.cat) + progress(s.voted, s.total, s.missing) + note('Vote no celular. Propina liberada 💸', 'Vote on your phone. Bribes allowed 💸');
+  if (s.step === 'closed') return kicker('Votação encerrada', 'Voting closed') + title(s.cat) + `<p class="huge" style="font-size:14vh">🥁</p>`;
+  if (s.step === 'top3') {
+    return kicker('Os finalistas', 'The finalists') + title(s.cat)
+      + `<div class="finalists">${s.top3.map((o) => `<div class="finalist">${esc(o.pt)}</div>`).join('') || '<div class="finalist">—</div>'}</div>`;
+  }
+  if (!s.winners.length) return title(s.cat) + note('Ninguém votou nessa.', 'Nobody voted on this one.');
+  const w = s.winners;
+  return kicker(w.length > 1 ? 'Empate! O prêmio vai para…' : 'E o prêmio vai para…', w.length > 1 ? "It's a tie! The award goes to…" : 'And the award goes to…')
+    + `<p class="title-en" style="font-style:normal;color:var(--text)">${esc(s.cat.pt)}${same(s.cat) ? '' : ` <span class="en">· ${esc(s.cat.en)}</span>`}</p>`
+    + `<p class="big">🏆 ${w.map((o) => esc(o.pt)).join(' & ')}</p>`
+    + note(`${w[0].n} de ${s.totalVotes} votos · discurso de 30 segundos!`, `${w[0].n} of ${s.totalVotes} votes · 30-second speech!`);
+}
+
+function viewPoll(s) {
+  const q = s.poll;
+  const head = title(q.title) + (q.sub ? note(esc(q.sub.pt), same(q.sub) ? '' : esc(q.sub.en)) : '');
+  if (q.status === 'open') {
+    const left = q.endsAt ? Math.max(0, Math.ceil((q.endsAt - Date.now()) / 1000)) : null;
+    const showOpts = ['paredao', 'tribunal', 'impeachment', 'eununca'].includes(q.kind) || (q.kind === 'custom' && q.options.length <= 6);
+    const k = { paredao: ['Paredão', 'Hot Seat'], tribunal: ['Tribunal', 'Court'], correio: ['Correio Anônimo', 'Anonymous Mail'], quote: ['Quem disse isso?', 'Who said it?'], eununca: ['Eu Nunca', 'Never Have I Ever'], impeachment: ['Impeachment', 'Impeachment'], custom: ['Enquete', 'Poll'] }[q.kind];
+    return kicker(k[0], k[1]) + head
+      + (showOpts ? `<div class="chips">${q.options.map((o) => `<span class="chip">${esc(o.pt)}${same(o) ? '' : ` <span class="en">· ${esc(o.en)}</span>`}</span>`).join('')}</div>` : '')
+      + progress(q.answered, q.total, q.missing)
+      + (left != null ? `<p class="kicker">${left}s</p>` : '')
+      + (q.kind === 'correio' ? note(`Qualquer um pode pagar ${q.revealPrice} créditos pra revelar o autor`, `Anyone can pay ${q.revealPrice} credits to reveal the author`) : '');
+  }
+  const r = q.result;
+  if (q.kind === 'eununca') {
+    return head + `<p class="huge">${r.yes}</p>` + note(`${r.yes === 1 ? 'pessoa aqui já fez' : 'pessoas aqui já fizeram'} isso (de ${r.total})`, `${r.yes === 1 ? 'person here has' : 'people here have'} done this (out of ${r.total})`);
+  }
+  if (q.kind === 'paredao') {
+    return kicker('Paredão — resultado', 'Hot Seat — result') + bars(r.rows, '%')
+      + (r.out ? `<p class="big" style="font-size:min(9vh,6vw)">❌ ${esc(r.out)}</p>` + note('Eliminado: fica sem votar na próxima categoria', "Eliminated: can't vote in the next category") : note('Ninguém votou.', 'Nobody voted.'));
+  }
+  if (q.kind === 'tribunal') {
+    const loser = r.guilty ? r.defendant : r.accuser;
+    const winner = r.guilty ? r.accuser : r.defendant;
+    return head + `<p class="verdict ${r.guilty ? 'bad' : 'good'}">${r.guilty ? 'CULPADO' : 'INOCENTE'}</p><p class="en title-en">${r.guilty ? 'GUILTY' : 'NOT GUILTY'}</p>`
+      + note(`${r.rows[0].n} culpado × ${r.rows[1].n} inocente · ${esc(loser)} paga ${r.amount} crédito(s) a ${esc(winner)}`, `${r.rows[0].n} guilty × ${r.rows[1].n} not guilty · ${esc(loser)} pays ${r.amount} credit(s) to ${esc(winner)}`);
+  }
+  if (q.kind === 'impeachment') {
+    return head + `<p class="verdict ${r.passed ? 'bad' : 'good'}">${r.passed ? 'APROVADO' : 'REJEITADO'}</p><p class="en title-en">${r.passed ? 'PASSED — the host does a dare!' : 'REJECTED — the host survives'}</p>`
+      + note(`${r.rows[0].n} sim × ${r.rows[1].n} não${r.passed ? ' · o apresentador paga um mico!' : ''}`, `${r.rows[0].n} yes × ${r.rows[1].n} no`);
+  }
+  if (q.kind === 'quote') {
+    return head + kicker('Quem disse foi', 'It was said by') + `<p class="big" style="font-size:min(11vh,7vw)">${esc(r.correct)}</p>`
+      + note(`${r.hits} de ${r.total} acertaram`, `${r.hits} of ${r.total} got it right`);
+  }
+  if (q.kind === 'correio') {
+    const guess = r.rows.length ? kicker('Palpites do grupo', "The group's guesses") + bars(r.rows.slice(0, 4)) : '';
+    const author = q.author
+      ? kicker('Quem escreveu foi', 'It was written by') + `<p class="big" style="font-size:min(10vh,7vw)">${esc(q.author)}</p>` + note(`Revelado por ${esc(q.revealedBy)}`, `Revealed by ${esc(q.revealedBy)}`)
+      : note(`Alguém paga ${q.revealPrice} créditos pra revelar o autor?`, `Will anyone pay ${q.revealPrice} credits to reveal the author?`);
+    return title(q.title) + guess + author;
+  }
+  return head + (r.rows.length ? bars(r.rows.slice(0, 7)) : note('Ninguém votou.', 'Nobody voted.'));
+}
+
+function viewSurprise(s) {
+  const x = s.surprise;
+  return kicker('🎯 Categoria surpresa', 'Surprise category') + title(x.title)
+    + (x.step === 'reveal' ? `<p class="big">🏆 ${esc(x.target)}</p>` + note('Alguém pagou por isso. Discurso de 30 segundos!', 'Someone paid for this. 30-second speech!')
+      : `<p class="huge" style="font-size:14vh">🥁</p>` + note('E o prêmio vai para…', 'And the award goes to…'));
+}
+
+function viewRanking(s) {
+  const r = s.ranking;
+  const rows = r.rows.slice(0, 9);
+  return title(r.title) + note(esc(r.unit.pt), esc(r.unit.en))
+    + `<div class="rank">${rows.map((x, i) => `<div class="rank-row"><span class="pos">${i + 1}º</span><span>${esc(x.name)}</span><span class="val">${x.value}${x.suffix || ''}</span></div>`).join('') || '<p class="note muted">Sem dados ainda · No data yet</p>'}</div>`;
+}
+
+function render() {
+  if (!state) { paint(stageEl, `<h2 class="title">Conectando…</h2>`); return; }
+  const s = state;
+  let body = '';
+  if (s.mode === 'lobby') body = viewLobby(s);
+  else if (s.mode === 'category') body = viewCategory(s);
+  else if (s.mode === 'poll') body = viewPoll(s);
+  else if (s.mode === 'surprise') body = viewSurprise(s);
+  else if (s.mode === 'ranking') body = viewRanking(s);
+  else if (s.mode === 'mata') body = kicker('Mata-Mata', 'Face-Off') + `<h2 class="title">Quem você escolhe?</h2><p class="en title-en">Who do you pick?</p>` + note('Responda no celular. O ranking final aparece aqui.', 'Answer on your phone. The final ranking shows up here.') + note(`<strong class="gold">${s.mata.done} de ${s.mata.total}</strong> terminaram`, `${s.mata.done} of ${s.mata.total} finished`);
+  else if (s.mode === 'text') body = `<h2 class="title">${esc(s.pt)}</h2>${s.en ? `<p class="en title-en">${esc(s.en)}</p>` : ''}${s.subPt ? note(esc(s.subPt), esc(s.subEn)) : ''}`;
+
+  const join = s.mode === 'lobby' ? '' : `<div class="joinbox"><img src="/api/qr/join.svg" alt="QR Code"><div><strong>Entre no jogo</strong> <span class="en">· Join</span><br>${esc(s.joinUrl.replace(/^https?:\/\//, ''))}</div></div>`;
+  const fl = s.flash ? `<div class="flash" role="status">${esc(s.flash.pt)}<span class="en">${esc(s.flash.en)}</span></div>` : '';
+  // Três áreas separadas: um aviso novo não reinicia a animação do vencedor.
+  paint(barEl, `<span class="brand">JACK AWARDS</span>${offline ? '<span class="tag live">sem conexão</span>' : ''}
+      <span class="stat">👥 <strong>${s.playerCount}</strong> · Cofre <span class="en">Pot</span> <strong>R$ ${s.pot}</strong>${s.bingo ? ' · 🎱 Bingo' : ''}</span>`);
+  paint(stageEl, body);
+  paint(overEl, join + fl);
+}
+
+async function refresh() {
+  try { state = await request('GET', '/api/state?role=tv'); offline = false; }
+  catch (e) { offline = true; }
+  render();
+}
+render();
+refresh();
+setInterval(refresh, 900);
+</script>
+</body>
+</html>

@@ -1,0 +1,14 @@
+{
+  "name": "jack-awards",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Jack Awards - jogo de festa (Mac no Wi-Fi ou hospedado no Vercel)",
+  "scripts": {
+    "start": "node server.js",
+    "internet": "node server.js --internet",
+    "test": "node test/smoke.js && JACK_TARGET=hosted node test/smoke.js && node test/hosted-extra.js"
+  },
+  "dependencies": {
+    "qrcode": "^1.5.4"
+  }
+}
