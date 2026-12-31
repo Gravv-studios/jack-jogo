@@ -45,7 +45,7 @@ const lines = (list) => list.map((x) => (x.en && x.en !== x.pt ? `${x.pt} | ${x.
 
 function viewLogin() {
   return `<div class="card stack" style="margin-top:20vh"><h2 class="gold">Painel do apresentador</h2>
-    <p class="muted small">A senha aparece na janela do Terminal que abriu quando você iniciou o jogo no Mac.</p>
+    <p class="muted small">No site publicado, é a senha que você criou (JACK_PIN). Jogando pelo Mac, ela aparece na janela do Terminal.</p>
     ${badPin ? `<p style="color:var(--danger)">${esc(badPin === true ? 'Senha incorreta.' : badPin)}</p>` : ''}
     <div><label for="pin">Senha do painel</label><input type="password" id="pin" inputmode="numeric" autocomplete="off"></div>
     <button class="btn primary block" ${act('login')}>Entrar</button></div>`;
@@ -233,6 +233,37 @@ async function run(args, okText) {
 const val = (id) => { const el = document.getElementById(id); return el ? el.value.trim() : ''; };
 const clear = (...ids) => ids.forEach((id) => { const el = document.getElementById(id); if (el) el.value = ''; });
 
+// Pergunta de confirmação desenhada na página (as caixas nativas do navegador nem sempre aparecem).
+// Com "word", só confirma se a pessoa digitar essa palavra.
+function ask(text, okLabel, word) {
+  return new Promise((resolve) => {
+    const back = document.createElement('div');
+    back.className = 'ask-back';
+    back.innerHTML = `<div class="card stack ask" role="alertdialog" aria-modal="true" aria-label="Confirmação">
+      <p>${esc(text)}</p>
+      ${word ? `<input type="text" id="askWord" autocomplete="off" autocapitalize="characters" placeholder="Digite ${esc(word)}" aria-label="Digite ${esc(word)} para confirmar">` : ''}
+      <div class="row"><button class="btn grow" data-ask="no">Cancelar</button><button class="btn danger grow" data-ask="yes">${esc(okLabel)}</button></div></div>`;
+    const input = () => back.querySelector('#askWord');
+    const done = (yes) => {
+      if (yes && word && input().value.trim().toUpperCase() !== word) { input().focus(); toast(`Digite ${word} para confirmar.`, true); return; }
+      document.removeEventListener('keydown', onKey, true);
+      back.remove();
+      resolve(yes);
+    };
+    const onKey = (e) => {
+      if (e.key === 'Escape') { e.stopPropagation(); done(false); }
+      if (e.key === 'Enter' && word) { e.stopPropagation(); done(true); }
+    };
+    back.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-ask]');
+      if (b) done(b.dataset.ask === 'yes'); else if (e.target === back) done(false);
+    });
+    document.addEventListener('keydown', onKey, true);
+    document.body.appendChild(back);
+    (word ? input() : back.querySelector('[data-ask="no"]')).focus();
+  });
+}
+
 const ACTIONS = {
   async login() { pin = val('pin'); localStorage.setItem('jack.pin', pin); await refresh(); },
   do(a) { run(a); },
@@ -244,10 +275,10 @@ const ACTIONS = {
   async quoteAdd() { if (await run({ action: 'quoteAdd', text: val('qText'), textEn: val('qEn'), author: val('qAuthor') }, 'Frase adicionada.')) clear('qText', 'qEn', 'qAuthor'); },
   async pollCustom() { if (await run({ action: 'pollCustom', pt: val('pPt'), en: val('pEn'), options: val('pOpts') })) clear('pPt', 'pEn', 'pOpts'); },
   async text() { if (await run({ action: 'stage', mode: 'text', pt: val('tPt'), en: val('tEn') })) clear('tPt', 'tEn'); },
-  removePlayer(a) { if (confirm(`Tirar ${a.name} do jogo? Os créditos dele(a) somem.`)) run({ action: 'playerRemove', playerId: a.playerId }); },
+  async removePlayer(a) { if (await ask(`Tirar ${a.name} do jogo? Os créditos dele(a) somem.`, 'Tirar')) run({ action: 'playerRemove', playerId: a.playerId }); },
   catEdit(a) { run({ action: 'catEdit', catId: a.catId, pt: val('cPt_' + a.catId), en: val('cEn_' + a.catId) }, 'Categoria salva.'); },
-  catRedo(a) { if (confirm(`Zerar os votos de "${a.name}" e refazer a categoria?`)) run({ action: 'catRedo', catId: a.catId }); },
-  catDelete(a) { if (confirm(`Excluir a categoria "${a.name}"?`)) run({ action: 'catDelete', catId: a.catId }); },
+  async catRedo(a) { if (await ask(`Zerar os votos de "${a.name}" e refazer a categoria?`, 'Zerar votos')) run({ action: 'catRedo', catId: a.catId }); },
+  async catDelete(a) { if (await ask(`Excluir a categoria "${a.name}"?`, 'Excluir')) run({ action: 'catDelete', catId: a.catId }); },
   async catAdd() { if (await run({ action: 'catAdd', pt: val('ncPt'), en: val('ncEn'), options: val('ncOpts') }, 'Categoria adicionada.')) clear('ncPt', 'ncEn', 'ncOpts'); },
   savePix() { run({ action: 'settings', pix: { key: val('pixKey'), name: val('pixName'), city: val('pixCity') } }, 'Pix salvo.'); },
   saveNumbers() {
@@ -260,9 +291,8 @@ const ACTIONS = {
     const next = val('newPin');
     if (await run({ action: 'settings', pin: next }, 'Senha trocada.')) { pin = next; localStorage.setItem('jack.pin', pin); clear('newPin'); }
   },
-  reset() {
-    const word = prompt('Isso apaga jogadores, votos e créditos. Digite ZERAR para confirmar.');
-    if (word) run({ action: 'resetGame', confirm: word.trim().toUpperCase() }, 'Partida zerada.');
+  async reset() {
+    if (await ask('Isso apaga jogadores, votos e créditos. Digite ZERAR para confirmar.', 'Zerar partida', 'ZERAR')) run({ action: 'resetGame', confirm: 'ZERAR' }, 'Partida zerada.');
   },
 };
 

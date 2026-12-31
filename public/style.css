@@ -65,3 +65,7 @@ label { display: block; font-size: 0.85rem; color: var(--muted); margin-bottom: 
 .toast.err { border-color: var(--danger); background: #3a1518; }
 
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+/* Pergunta de confirmação do painel */
+.ask-back { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(5, 4, 10, 0.72); }
+.ask { width: 100%; max-width: 420px; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6); }
