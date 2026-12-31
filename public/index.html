@@ -46,7 +46,7 @@
 'use strict';
 const T = {
   pt: {
-    tagline: 'A premiação que ninguém pediu', yourName: 'Seu nome', enter: 'Entrar no jogo', code: 'Código de retorno',
+    tagline: 'A premiação que ninguém pediu', whoAreYou: 'Quem é você? Toque no seu nome', alreadyIn: 'já entrou', notListed: 'Não está na lista?', codeFor: 'Código de retorno de {0}', back: 'Voltar', myPhotos: 'Suas fotos', addPhoto: 'Colocar foto', photoOk: 'Foto guardada.', yourName: 'Seu nome', enter: 'Entrar no jogo', code: 'Código de retorno',
     tabNow: 'Agora', tabMischief: 'Maldades', tabGames: 'Jogos', tabInbox: 'Avisos', credits: 'créditos',
     waitLobby: 'Aguardando o apresentador começar', waitLobbySub: 'Enquanto isso, faça suas apostas no Bolão, na aba Jogos.',
     waitTv: 'Olhe o telão 👀', waitTvSub: 'A próxima votação aparece aqui sozinha.',
@@ -74,7 +74,7 @@ const T = {
     vetoNow: 'Isso é sobre você. Quer usar seu veto?', vetoBtn: 'USAR VETO', lang: 'English', winner: 'Vencedor',
   },
   en: {
-    tagline: 'The awards show nobody asked for', yourName: 'Your name', enter: 'Join the game', code: 'Return code',
+    tagline: 'The awards show nobody asked for', whoAreYou: 'Who are you? Tap your name', alreadyIn: 'already in', notListed: 'Not on the list?', codeFor: 'Return code for {0}', back: 'Back', myPhotos: 'Your photos', addPhoto: 'Add photo', photoOk: 'Photo saved.', yourName: 'Your name', enter: 'Join the game', code: 'Return code',
     tabNow: 'Now', tabMischief: 'Mischief', tabGames: 'Games', tabInbox: 'Inbox', credits: 'credits',
     waitLobby: 'Waiting for the host to start', waitLobbySub: 'Meanwhile, place your bets in the Betting Pool, under the Games tab.',
     waitTv: 'Watch the big screen 👀', waitTvSub: 'The next vote will show up here by itself.',
@@ -111,6 +111,13 @@ let state = null;
 let needCode = false;
 let seenInbox = localStorage.getItem('jack.seen') || '';
 let busy = false;
+let roster = []; // pessoas cadastradas, para a tela de entrada
+let claim = null; // pessoa que já entrou e está voltando: pede o código
+let turn = 0; // qual foto de cada um mostrar; muda a cada tela nova
+let nowKey = '';
+const photosOf = (id) => { const x = state && state.players.find((y) => y.id === id); return x ? x.photos : null; };
+// Botão de opção: com rosto quando a opção é uma pessoa.
+const optFace = (o, cls) => { const ph = photosOf(o.id); return ph ? face(o.pt, ph, turn, cls) : ''; };
 
 const t = (k, ...a) => {
   let s = T[lang][k] != null ? T[lang][k] : T.pt[k] != null ? T.pt[k] : k;
@@ -134,17 +141,23 @@ function tick() {
 // ------------------------------------------------------------ telas
 
 function viewJoin() {
-  return `<div class="wrap join">
-    <div>
-      <h1>JACK<br>AWARDS</h1>
-      <p class="center muted" style="margin-top:10px">${t('tagline')}</p>
-    </div>
-    <div class="row" role="group" aria-label="Idioma / Language">
+  const langs = `<div class="row" role="group" aria-label="Idioma / Language">
       <button class="btn grow ${lang === 'pt' ? 'on' : ''}" ${act('lang', { lang: 'pt' })}>🇧🇷 Português</button>
       <button class="btn grow ${lang === 'en' ? 'on' : ''}" ${act('lang', { lang: 'en' })}>🇺🇸 English</button>
-    </div>
+    </div>`;
+  const head = `<div><h1>JACK<br>AWARDS</h1><p class="center muted" style="margin-top:10px">${t('tagline')}</p></div>`;
+  if (claim) {
+    return `<div class="wrap join">${head}
+      <div class="stack center">${face(claim.name, claim.photos, 0, 'lg')}<h2>${esc(claim.name)}</h2></div>
+      <div class="stack"><div><label for="joinCode">${t('codeFor', esc(claim.name))}</label><input type="text" id="joinCode" inputmode="numeric" maxlength="3" autocomplete="off"></div>
+        <button class="btn primary block" ${act('join')}>${t('enter')}</button>
+        <button class="btn ghost block" ${act('unclaim')}>${t('back')}</button></div></div>`;
+  }
+  const people = roster.length ? `<div class="stack"><p class="center"><strong>${t('whoAreYou')}</strong></p>
+      <div class="people">${roster.map((x) => `<button class="person ${x.away ? '' : 'in'}" ${act('pick', { id: x.id })}>${face(x.name, x.photos, 0, 'lg')}<span>${esc(x.name)}</span>${x.away ? '' : `<span class="muted small">${t('alreadyIn')}</span>`}</button>`).join('')}</div></div>` : '';
+  return `<div class="wrap join" ${roster.length ? 'style="justify-content:flex-start;padding-top:24px;padding-bottom:24px"' : ''}>${head}${langs}${people}
     <div class="stack">
-      <div><label for="joinName">${t('yourName')}</label><input type="text" id="joinName" maxlength="18" autocomplete="off" autocapitalize="words"></div>
+      <div><label for="joinName">${roster.length ? t('notListed') + ' ' : ''}${t('yourName')}</label><input type="text" id="joinName" maxlength="18" autocomplete="off" autocapitalize="words"></div>
       ${needCode ? `<div><label for="joinCode">${t('code')}</label><input type="text" id="joinCode" inputmode="numeric" maxlength="3" autocomplete="off"></div>` : ''}
       <button class="btn primary block" ${act('join')}>${t('enter')}</button>
     </div>
@@ -180,7 +193,7 @@ function viewNow(s) {
   const n = s.now;
   if (n.type === 'vote') {
     if (n.silenced) return `<div class="card hero"><p class="muted small">${t('voteFor')}</p><h2 class="gold">${tx(n.title)}</h2><p style="margin-top:12px">${t('silenced')}</p></div>`;
-    const opts = n.options.map((o) => `<button class="btn ${n.myVote === o.id ? 'on' : ''}" aria-pressed="${n.myVote === o.id}" ${act('send', { action: 'vote', catId: n.catId, target: o.id })}>${tx(o)}</button>`).join('');
+    const opts = n.options.map((o) => `<button class="btn ${photosOf(o.id) ? 'pic' : ''} ${n.myVote === o.id ? 'on' : ''}" aria-pressed="${n.myVote === o.id}" ${act('send', { action: 'vote', catId: n.catId, target: o.id })}>${optFace(o)}${tx(o)}</button>`).join('');
     const bribe = n.myVote
       ? `<p class="muted small">${t('bribeSub', n.myExtras, s.maxExtras)}</p>
          <select id="bribeTarget" aria-label="${t('bribe')}">${n.options.map((o) => `<option value="${esc(o.id)}" ${o.id === n.myVote ? 'selected' : ''}>${tx(o)}</option>`).join('')}</select>
@@ -194,7 +207,7 @@ function viewNow(s) {
     const two = n.options.length === 2;
     const body = n.excluded
       ? `<p class="center">${t('excluded')}</p>`
-      : `<div class="opts ${two ? 'two' : ''}">${n.options.map((o) => `<button class="btn ${n.myAnswer === o.id ? 'on' : ''}" aria-pressed="${n.myAnswer === o.id}" ${act('send', { action: 'pollAnswer', pollId: n.pollId, option: o.id })}>${tx(o)}</button>`).join('')}</div>
+      : `<div class="opts ${two ? 'two' : ''}">${n.options.map((o) => `<button class="btn ${photosOf(o.id) ? 'pic' : ''} ${n.myAnswer === o.id ? 'on' : ''}" aria-pressed="${n.myAnswer === o.id}" ${act('send', { action: 'pollAnswer', pollId: n.pollId, option: o.id })}>${optFace(o)}${tx(o)}</button>`).join('')}</div>
          ${n.myAnswer ? `<p class="small center" style="color:var(--ok)">${t('answered')}</p>` : ''}`;
     return `<div class="card stack"><div class="center"><h2 style="font-size:1.35rem">${tx(n.title)}</h2>${n.sub ? `<p class="muted" style="margin-top:6px">${tx(n.sub)}</p>` : ''}</div>${body}</div>
       ${n.kind === 'correio' ? viewReveal() : ''}`;
@@ -203,8 +216,8 @@ function viewNow(s) {
   if (n.type === 'mata') {
     return `<div class="card stack"><p class="muted small center">${t('mataQ', n.i + 1, n.total)}</p><h2 class="center" style="font-size:1.4rem">${tx(n.q)}</h2>
       <div class="opts two">
-        <button class="btn" ${act('send', { action: 'mataPick', choice: n.a.id })}>${esc(n.a.name)}</button>
-        <button class="btn" ${act('send', { action: 'mataPick', choice: n.b.id })}>${esc(n.b.name)}</button>
+        <button class="btn" style="flex-direction:column" ${act('send', { action: 'mataPick', choice: n.a.id })}>${face(n.a.name, photosOf(n.a.id), turn, 'lg')}${esc(n.a.name)}</button>
+        <button class="btn" style="flex-direction:column" ${act('send', { action: 'mataPick', choice: n.b.id })}>${face(n.b.name, photosOf(n.b.id), turn, 'lg')}${esc(n.b.name)}</button>
       </div></div>`;
   }
   const k = n.mode === 'lobby' ? 'waitLobby' : n.mode === 'mataDone' ? 'mataDone' : 'waitTv';
@@ -268,7 +281,9 @@ function viewGames(s) {
     <div class="card stack"><h3>🎱 ${t('bingoT')}</h3>${bingo}</div>
     <div class="card stack"><h3>⏳ ${t('capT')}</h3><p class="muted small">${t('capS')}</p>
       <textarea id="capText" maxlength="300" placeholder="${t('capPh')}" aria-label="${t('capT')}">${esc(s.capsule)}</textarea>
-      <button class="btn block" ${act('capsule')}>${t('save')}</button></div>`;
+      <button class="btn block" ${act('capsule')}>${t('save')}</button></div>
+    <div class="card stack"><h3>📷 ${t('myPhotos')}</h3><div class="thumbs">${s.me.photos.map((k) => `<img class="face" src="/api/photo/${esc(k)}" alt="">`).join('') || face(s.me.name, [], 0)}
+      <button class="btn sm" ${act('myPhoto')}>${t('addPhoto')}</button></div></div>`;
 }
 
 function viewInbox(s) {
@@ -280,11 +295,13 @@ function render() {
   document.documentElement.lang = lang === 'en' ? 'en' : 'pt-BR';
   if (!token || !state) { paint(app, viewJoin()); return; }
   const s = state;
+  const key = `${s.now.type}|${s.now.mode || ''}|${s.now.catId || s.now.pollId || ''}|${s.now.i == null ? '' : s.now.i}`;
+  if (key !== nowKey) { nowKey = key; turn += 1; }
   const unread = s.inbox.length && s.inbox[0].id !== seenInbox;
   const tabs = [['now', '🎬', 'tabNow'], ['mischief', '😈', 'tabMischief'], ['games', '🎲', 'tabGames'], ['inbox', '🔔', 'tabInbox']];
   const body = tab === 'now' ? viewNow(s) : tab === 'mischief' ? viewMischief(s) : tab === 'games' ? viewGames(s) : viewInbox(s);
   paint(app, `
-    <header class="top"><div class="wrap"><span class="brand">JACK AWARDS</span><span class="who">${esc(s.me.name)}</span>
+    <header class="top"><div class="wrap"><span class="brand">JACK AWARDS</span><span class="who">${face(s.me.name, s.me.photos, turn, 'sm')} ${esc(s.me.name)}</span>
       <span class="credits" aria-label="${s.me.credits} ${t('credits')}">💰 ${s.me.credits}</span></div></header>
     <main class="wrap stack">${viewAlerts(s)}${body}
       <p class="center"><button class="btn ghost sm" ${act('lang', { lang: lang === 'pt' ? 'en' : 'pt' })}>🌐 ${t('lang')}</button></p></main>
@@ -337,10 +354,33 @@ const ACTIONS = {
     if (token && state) { state.me.lang = lang; await send({ action: 'setLang', lang }); }
     app.__html = ''; render();
   },
+  // Tocou no próprio nome: quem ainda não entrou entra direto; quem já entrou precisa do código.
+  async pick(a) {
+    const x = roster.find((y) => y.id === a.id);
+    if (!x) return;
+    if (!x.away) { claim = x; app.__html = ''; render(); return; }
+    try {
+      const r = await request('POST', '/api/join', {}, { playerId: x.id, lang });
+      token = r.token; localStorage.setItem('jack.token', token); needCode = false; claim = null;
+      await refresh();
+    } catch (e) {
+      const err = e.data && e.data.error;
+      if (e.data && e.data.needCode) { claim = x; app.__html = ''; render(); }
+      else toast(err ? err[lang] || err.pt : e.message, true);
+      loadRoster();
+    }
+  },
+  unclaim() { claim = null; app.__html = ''; render(); },
+  async myPhoto() {
+    const list = await pickPhotos(false);
+    if (!list.length) return;
+    try { await request('POST', '/api/photo', headers(), { data: list[0] }); toast(t('photoOk')); await refresh(); }
+    catch (e) { const err = e.data && e.data.error; toast(err ? err[lang] || err.pt : e.message, true); }
+  },
   async join() {
     try {
-      const r = await request('POST', '/api/join', {}, { name: val('joinName'), lang, code: val('joinCode') });
-      token = r.token; localStorage.setItem('jack.token', token); needCode = false;
+      const r = await request('POST', '/api/join', {}, claim ? { playerId: claim.id, lang, code: val('joinCode') } : { name: val('joinName'), lang, code: val('joinCode') });
+      token = r.token; localStorage.setItem('jack.token', token); needCode = false; claim = null;
       await refresh();
     } catch (e) {
       const err = e.data && e.data.error;
@@ -373,6 +413,14 @@ document.addEventListener('change', (e) => {
 });
 document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.id && e.target.id.startsWith('join')) ACTIONS.join(); });
 document.addEventListener('focusout', () => setTimeout(render, 50));
+
+// Lista de cadastrados para a tela de entrada (só enquanto a pessoa ainda não entrou).
+async function loadRoster() {
+  if (token && state) return;
+  try { roster = (await request('GET', '/api/roster')).people || []; render(); } catch (e) { /* tenta de novo no próximo ciclo */ }
+}
+setInterval(() => { if (!document.hidden) loadRoster(); }, 4000);
+loadRoster();
 
 render();
 refresh();

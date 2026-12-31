@@ -1,0 +1,155 @@
+'use strict';
+process.env.JACK_TRANSLATE = 'off';
+// Cadastro de pessoas e fotos: entrar tocando no nome, quem não entrou não trava votação,
+// várias fotos por pessoa, apagar, soltar cadastro e zerar partida. Roda nos dois modos.
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+
+const HOSTED = process.env.JACK_TARGET === 'hosted';
+process.env.JACK_DATA = fs.mkdtempSync(path.join(os.tmpdir(), 'jack-people-'));
+const harness = HOSTED ? require('./hosted-harness') : null;
+const { server: localServer, _state } = require('../server');
+const server = HOSTED ? harness.server : localServer;
+let base = '';
+let pin = '';
+const call = async (method, url, headers, body) => {
+  const res = await fetch(base + url, { method, headers: Object.assign({ 'Content-Type': 'application/json' }, headers), body: body ? JSON.stringify(body) : undefined });
+  return { status: res.status, data: await res.json().catch(() => ({})) };
+};
+const admin = async (action, args, expect) => { const r = await call('POST', '/api/admin', { 'x-pin': pin }, Object.assign({ action }, args)); assert.equal(r.status, expect || 200, `${action}: ${JSON.stringify(r.data)}`); return r.data; };
+const adminView = async () => (await call('GET', '/api/state?role=admin', { 'x-pin': pin })).data;
+const tv = async () => (await call('GET', '/api/state?role=tv', {})).data;
+const roster = async () => (await call('GET', '/api/roster', {})).data.people;
+
+// Um JPEG de mentira: começa como JPEG de verdade e tem tamanho aceitável.
+const jpeg = (seed, size) => { const b = Buffer.alloc(size || 600, seed); b[0] = 0xff; b[1] = 0xd8; b[2] = 0xff; return `data:image/jpeg;base64,${b.toString('base64')}`; };
+
+(async () => {
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  base = `http://127.0.0.1:${server.address().port}`;
+  if (HOSTED) { pin = harness.pin; await call('GET', '/api/state?role=tv', {}); } else pin = _state().settings.pin;
+
+  // --- cadastro
+  await admin('playerAddMany', { text: 'Wata\nLucas, Gordin\n\nBirão\nwata' });
+  await admin('playerAddMany', { text: 'WATA' }, 400);
+  await admin('playerAdd', { name: 'Gringo' });
+  await admin('playerAdd', { name: 'birao' }, 400); // mesmo nome sem acento
+  let people = await roster();
+  assert.deepEqual(people.map((p) => p.name), ['Wata', 'Lucas', 'Gordin', 'Birão', 'Gringo']);
+  assert.ok(people.every((p) => p.away && p.photos.length === 0));
+  let a = await adminView();
+  assert.equal(a.present, 0);
+  assert.equal((await tv()).playerCount, 0);
+  const id = Object.fromEntries(people.map((p) => [p.name, p.id]));
+
+  // --- entrar tocando no nome; quem já entrou só volta com código
+  const wata = await call('POST', '/api/join', {}, { playerId: id.Wata, lang: 'pt' });
+  assert.equal(wata.status, 200);
+  const again = await call('POST', '/api/join', {}, { playerId: id.Wata, lang: 'pt' });
+  assert.equal(again.status, 400);
+  assert.equal(again.data.needCode, true);
+  const lucas = await call('POST', '/api/join', {}, { name: 'lucas', lang: 'pt' }); // digitando o nome de um cadastrado também entra
+  assert.equal(lucas.status, 200);
+  const gringo = await call('POST', '/api/join', {}, { playerId: id.Gringo, lang: 'en' });
+  const ze = await call('POST', '/api/join', {}, { name: 'Zé', lang: 'pt' }); // quem não estava na lista
+  assert.equal(ze.status, 200);
+  a = await adminView();
+  const code = a.players.find((p) => p.name === 'Wata').code;
+  const back = await call('POST', '/api/join', {}, { playerId: id.Wata, lang: 'pt', code });
+  assert.equal(back.status, 200);
+  const tWata = back.data.token;
+  assert.equal((await call('GET', '/api/state', { 'x-token': wata.data.token })).status, 401, 'o acesso antigo deixa de valer');
+  assert.equal(a.present, 4);
+  assert.equal((await call('POST', '/api/join', {}, { playerId: 'p999', lang: 'pt' })).status, 400);
+
+  // --- quem só está cadastrado pode ser votado, mas não conta como "falta votar"
+  const cat = a.categories[0];
+  await admin('catOpen', { catId: cat.id });
+  let t = await tv();
+  assert.equal(t.total, 4);
+  assert.deepEqual(t.missing.sort(), ['Gringo', 'Lucas', 'Wata', 'Zé']);
+  const mine = (await call('GET', '/api/state', { 'x-token': tWata })).data;
+  assert.ok(mine.now.options.some((o) => o.id === id.Gordin), 'Gordin, que não entrou, aparece como opção');
+  for (const tok of [tWata, lucas.data.token, gringo.data.token, ze.data.token]) {
+    assert.equal((await call('POST', '/api/act', { 'x-token': tok }, { action: 'vote', catId: cat.id, target: id.Gordin })).status, 200);
+  }
+  t = await tv();
+  assert.equal(t.voted, 4);
+  assert.deepEqual(t.missing, []);
+  await admin('catClose', { catId: cat.id });
+  await admin('catReveal', { catId: cat.id });
+  t = await tv();
+  assert.equal(t.winners[0].pt, 'Gordin');
+
+  // --- fotos: apresentador sobe várias, jogador sobe a própria
+  const up = (headers, body) => call('POST', '/api/photo', headers, body);
+  assert.equal((await up({ 'x-pin': pin }, { playerId: id.Gordin, data: jpeg(1) })).status, 200);
+  assert.equal((await up({ 'x-pin': pin }, { playerId: id.Gordin, data: jpeg(2) })).status, 200);
+  const own = await up({ 'x-token': tWata }, { data: jpeg(3), playerId: id.Gordin }); // playerId é ignorado: jogador só mexe na própria
+  assert.equal(own.status, 200);
+  assert.equal(own.data.key, `${id.Wata}-1`);
+  assert.equal((await up({ 'x-pin': '0000' }, { playerId: id.Gordin, data: jpeg(4) })).status, 401);
+  assert.equal((await up({}, { data: jpeg(4) })).status, 401);
+  assert.equal((await up({ 'x-pin': pin }, { playerId: id.Gordin, data: 'data:image/png;base64,AAAA' })).status, 400);
+  assert.equal((await up({ 'x-pin': pin }, { playerId: id.Gordin, data: jpeg(5, 95000) })).status, 400, 'grande demais');
+  assert.equal((await up({ 'x-pin': pin }, { playerId: 'p999', data: jpeg(5) })).status, 400);
+  people = await roster();
+  assert.deepEqual(people.find((p) => p.name === 'Gordin').photos, [`${id.Gordin}-1`, `${id.Gordin}-2`]);
+  assert.deepEqual(people.find((p) => p.name === 'Wata').photos, [`${id.Wata}-1`]);
+  t = await tv();
+  assert.deepEqual(t.faces.Gordin, [`${id.Gordin}-1`, `${id.Gordin}-2`]);
+  assert.equal(t.faces.Lucas, undefined);
+
+  // a imagem volta igual, e o navegador pode guardar
+  const img = await fetch(`${base}/api/photo/${id.Gordin}-2`);
+  assert.equal(img.status, 200);
+  assert.equal(img.headers.get('content-type'), 'image/jpeg');
+  assert.match(img.headers.get('cache-control'), /immutable/);
+  const bytes = Buffer.from(await img.arrayBuffer());
+  assert.equal(bytes.length, 600);
+  assert.equal(bytes[5], 2);
+  assert.equal((await fetch(`${base}/api/photo/${id.Gordin}-9`)).status, 404);
+  assert.equal((await fetch(`${base}/api/photo/..%2Fstate`)).status, 404);
+
+  // limite de 8 por pessoa
+  for (let i = 3; i <= 8; i += 1) assert.equal((await up({ 'x-pin': pin }, { playerId: id.Gordin, data: jpeg(i) })).status, 200);
+  assert.equal((await up({ 'x-pin': pin }, { playerId: id.Gordin, data: jpeg(9) })).status, 400);
+
+  // apagar uma: some da lista e do armazenamento; o número não é reaproveitado
+  await admin('photoRemove', { playerId: id.Gordin, n: 2 });
+  await admin('photoRemove', { playerId: id.Gordin, n: 2 }, 400);
+  assert.equal((await fetch(`${base}/api/photo/${id.Gordin}-2`)).status, 404);
+  const next = await up({ 'x-pin': pin }, { playerId: id.Gordin, data: jpeg(9) });
+  assert.equal(next.data.key, `${id.Gordin}-9`);
+
+  // --- soltar cadastro: a pessoa sai e o nome volta a ficar livre
+  await admin('playerRelease', { playerId: id.Lucas });
+  assert.equal((await call('GET', '/api/state', { 'x-token': lucas.data.token })).status, 401);
+  assert.equal((await roster()).find((p) => p.name === 'Lucas').away, true);
+  assert.equal((await call('POST', '/api/join', {}, { playerId: id.Lucas, lang: 'pt' })).status, 200);
+
+  // --- tirar alguém apaga as fotos dele
+  await admin('playerRemove', { playerId: id.Wata });
+  assert.equal((await fetch(`${base}/api/photo/${id.Wata}-1`)).status, 404);
+
+  // --- zerar partida: cadastro e fotos ficam, quem entrou digitando sai, ninguém está "no jogo"
+  await admin('resetGame', { confirm: 'ZERAR' });
+  a = await adminView();
+  assert.deepEqual(a.players.map((p) => p.name), ['Lucas', 'Gordin', 'Birão', 'Gringo']);
+  assert.ok(a.players.every((p) => p.away && p.credits === a.settings.startCredits));
+  assert.equal(a.players.find((p) => p.name === 'Gordin').photos.length, 8);
+  assert.equal((await fetch(`${base}/api/photo/${id.Gordin}-1`)).status, 200);
+  assert.equal((await call('GET', '/api/state', { 'x-token': gringo.data.token })).status, 401);
+  // pessoa nova depois de zerar não reaproveita o número de ninguém
+  const novo = await call('POST', '/api/join', {}, { name: 'Novato', lang: 'pt' });
+  assert.equal(novo.status, 200);
+  const ids = (await roster()).map((p) => p.id);
+  assert.equal(new Set(ids).size, ids.length);
+  assert.ok(!ids.slice(0, 4).includes(ids[4]) && ids[4] !== id.Wata);
+
+  server.close();
+  fs.rmSync(process.env.JACK_DATA, { recursive: true, force: true });
+  console.log(`OK: cadastro e fotos passaram (${HOSTED ? 'versão hospedada' : 'servidor do Mac'}).`);
+})().catch((e) => { console.error(e); process.exit(1); });

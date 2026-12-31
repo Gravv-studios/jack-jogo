@@ -70,6 +70,16 @@ O mesmo jogo roda no Vercel, sem depender do Mac. A partida fica guardada num ba
 
 `npm test` roda a festa simulada no servidor do Mac, depois na versão do Vercel (com um banco de mentira) e os testes extras da versão hospedada.
 
+## Pessoas e fotos
+
+No painel, em "Pessoas", cadastre os nomes (um por linha). Quem está cadastrado aparece na tela de entrada do celular e entra tocando no próprio nome; quem não está na lista ainda pode digitar o nome.
+
+- Cadastrado que ainda não entrou pode receber voto, mas não conta como "falta votar".
+- Cada pessoa pode ter até 8 fotos. O apresentador coloca pelo painel ("Colocar fotos"), e cada jogador pode colocar a própria no celular, na aba Jogos. As fotos vão se alternando a cada tela do jogo.
+- Quem já entrou só volta com o código de retorno. Se alguém entrou no nome errado, use "Soltar".
+- "Zerar partida" mantém as pessoas cadastradas e as fotos.
+- As fotos ficam fora da partida: no Mac, em `data/fotos`; no site, em linhas próprias da tabela do banco.
+
 ## Tradução automática
 
 Quando um texto entra sem a versão em inglês (categoria, enquete, texto do telão, frase, listas dos jogos, recados dos jogadores), o jogo traduz sozinho antes de guardar. Quem joga em inglês tem o recado traduzido pro português, e o original vira a legenda.

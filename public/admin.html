@@ -93,7 +93,7 @@ function viewLive(s) {
   } else if (st.mode === 'surprise') {
     h += st.step === 'tease' ? `<p>Categoria surpresa anunciada. O alvo ainda pode vetar.</p><div class="row">${btn('🏆 Revelar vencedor', 'surpriseReveal', {}, 'primary')}</div>` : '<p class="muted small">Categoria surpresa revelada.</p>';
   } else if (st.mode === 'mata') {
-    h += `<p>Mata-Mata rodando: ${s.mata.done} de ${s.players.length} terminaram.</p><div class="row">${btn('Encerrar e mostrar ranking', 'mataEnd', {}, 'primary')}</div>`;
+    h += `<p>Mata-Mata rodando: ${s.mata.done} de ${s.present} terminaram.</p><div class="row">${btn('Encerrar e mostrar ranking', 'mataEnd', {}, 'primary')}</div>`;
   } else {
     h += `<p class="muted small">${{ lobby: 'Tela de entrada com QR Code.', ranking: 'Ranking no telão.', text: 'Texto no telão.' }[st.mode] || ''}</p>`;
   }
@@ -114,14 +114,14 @@ function viewCeremony(s) {
   const bo = s.bolao;
   return `<details class="card" id="dCer" open><summary>🏆 Cerimônia</summary><div class="in">${rows}
     <h4>Bolão</h4>
-    <p class="muted small">Apostas ${bo.status === 'open' ? 'abertas' : 'fechadas'} · ${bo.picked} de ${s.players.length} já apostaram. Abrir a primeira categoria fecha as apostas sozinho.</p>
+    <p class="muted small">Apostas ${bo.status === 'open' ? 'abertas' : 'fechadas'} · ${bo.picked} de ${s.present} já apostaram. Abrir a primeira categoria fecha as apostas sozinho.</p>
     <div class="row" style="margin-top:8px">${bo.status === 'open' ? btn('Fechar apostas', 'bolaoStatus', { status: 'locked' }) : btn('Reabrir apostas', 'bolaoStatus', { status: 'open' })}
       ${btn('Ranking no telão', 'stage', { mode: 'ranking', kind: 'bolao' })}${bo.paid ? '<span class="tag done">prêmios pagos</span>' : btn('Pagar prêmios (+5/+3/+2)', 'bolaoPay', {}, 'primary')}</div>
   </div></details>`;
 }
 
 function viewGames(s) {
-  const checks = s.players.map((p) => `<label class="check"><input type="checkbox" id="pd_${p.id}" value="${esc(p.id)}">${esc(p.name)}</label>`).join('');
+  const checks = s.players.filter((p) => !p.away).map((p) => `<label class="check"><input type="checkbox" id="pd_${p.id}" value="${esc(p.id)}">${esc(p.name)}</label>`).join('');
   const nunca = s.content.eununca.map((x, i) => `<div class="item"><div class="row"><span class="grow small">${esc(x.pt)}</span>${btn('Lançar', 'eununca', { i })}</div></div>`).join('');
   const quotes = s.content.quotes.map((q) => `<div class="item"><div class="row"><span class="grow small">“${esc(q.text)}” — <strong>${esc(q.author)}</strong> ${q.used ? '<span class="tag done">usada</span>' : ''}</span>${btn('Lançar', 'quoteStart', { id: q.id })}${btn('✕', 'quoteDelete', { id: q.id })}</div></div>`).join('');
   return `<details class="card" id="dGames"><summary>🎮 Jogos</summary><div class="in">
@@ -157,13 +157,20 @@ function viewGames(s) {
 }
 
 function viewPlayers(s) {
-  const rows = s.players.map((p) => `<div class="item"><div class="row"><div class="grow"><strong>${esc(p.name)}</strong> ${p.lang === 'en' ? '🇺🇸' : ''} ${p.silenced ? '<span class="tag live">eliminado</span>' : ''}<br>
-      <span class="muted small num">💰 ${p.credits} · gastou ${p.spent} · comprou ${p.bought}x · código de retorno ${esc(p.code)}</span></div>
-      ${btn('+1', 'credit', { playerId: p.id, amount: 1 })}${btn('+2', 'credit', { playerId: p.id, amount: 2 })}${btn('+3', 'credit', { playerId: p.id, amount: 3 })}${btn('−1', 'credit', { playerId: p.id, amount: -1 })}
-      <button class="btn sm danger" ${act('removePlayer', { playerId: p.id, name: p.name })}>Tirar</button></div></div>`).join('');
-  return `<details class="card" id="dPlayers"><summary>👥 Jogadores (${s.players.length})</summary><div class="in">
-    <p class="muted small" style="margin-bottom:8px">Use +2 pra mico voluntário e +3 pra quem ganhar um jogo ao vivo. Se alguém perder o acesso, a pessoa entra de novo com o mesmo nome e o código de retorno.</p>
-    ${rows || '<p class="muted">Ninguém entrou ainda.</p>'}</div></details>`;
+  const rows = s.players.map((p) => {
+    const thumbs = p.photos.map((n) => `<span class="t"><img class="face" src="/api/photo/${esc(p.id)}-${n}" alt="Foto de ${esc(p.name)}"><button aria-label="Apagar esta foto de ${esc(p.name)}" ${act('photoRemove', { playerId: p.id, n, name: p.name })}>✕</button></span>`).join('');
+    return `<div class="item stack"><div class="row"><div class="grow"><strong>${esc(p.name)}</strong> ${p.lang === 'en' ? '🇺🇸' : ''} ${p.away ? '<span class="tag">ainda não entrou</span>' : '<span class="tag done">no jogo</span>'} ${p.silenced ? '<span class="tag live">eliminado</span>' : ''}<br>
+      <span class="muted small num">💰 ${p.credits} · gastou ${p.spent} · comprou ${p.bought}x · código de retorno ${esc(p.code)}</span></div></div>
+      <div class="thumbs">${thumbs || face(p.name, [], 0)}<button class="btn sm" ${act('photoAdd', { playerId: p.id, name: p.name })}>📷 ${p.photos.length ? 'Mais fotos' : 'Colocar fotos'}</button></div>
+      <div class="row">${btn('+1', 'credit', { playerId: p.id, amount: 1 })}${btn('+2', 'credit', { playerId: p.id, amount: 2 })}${btn('+3', 'credit', { playerId: p.id, amount: 3 })}${btn('−1', 'credit', { playerId: p.id, amount: -1 })}
+      ${p.away ? '' : `<button class="btn sm" ${act('release', { playerId: p.id, name: p.name })}>Soltar</button>`}<button class="btn sm danger" ${act('removePlayer', { playerId: p.id, name: p.name })}>Tirar</button></div></div>`;
+  }).join('');
+  return `<details class="card" id="dPlayers"><summary>👥 Pessoas (${s.players.length} · ${s.present} no jogo)</summary><div class="in">
+    <div class="stack"><label for="newPeople">Cadastrar pessoas</label>
+      <textarea id="newPeople" placeholder="Um nome por linha" aria-label="Nomes para cadastrar"></textarea>
+      <button class="btn sm primary" ${act('peopleAdd')}>Cadastrar</button></div>
+    <p class="muted small" style="margin:10px 0 8px">Quem está cadastrado aparece na tela de entrada e entra tocando no próprio nome. Cada pessoa pode ter até 8 fotos, que vão se alternando no jogo. "Soltar" serve pra quando alguém entrou no nome errado. +2 pra mico voluntário e +3 pra quem ganhar um jogo ao vivo.</p>
+    ${rows || '<p class="muted">Ninguém cadastrado ainda.</p>'}</div></details>`;
 }
 
 function viewConfig(s) {
@@ -283,6 +290,20 @@ const ACTIONS = {
   async quoteAdd() { if (await run({ action: 'quoteAdd', text: val('qText'), textEn: val('qEn'), author: val('qAuthor') }, 'Frase adicionada.')) clear('qText', 'qEn', 'qAuthor'); },
   async pollCustom() { if (await run({ action: 'pollCustom', pt: val('pPt'), en: val('pEn'), options: val('pOpts') })) clear('pPt', 'pEn', 'pOpts'); },
   async text() { if (await run({ action: 'stage', mode: 'text', pt: val('tPt'), en: val('tEn') })) clear('tPt', 'tEn'); },
+  async peopleAdd() { if (await run({ action: 'playerAddMany', text: document.getElementById('newPeople').value }, 'Pessoas cadastradas.')) clear('newPeople'); },
+  async photoAdd(a) {
+    const list = await pickPhotos(true);
+    if (!list.length) return;
+    let ok = 0;
+    for (const data of list) {
+      try { await request('POST', '/api/photo', headers(), { playerId: a.playerId, data }); ok += 1; }
+      catch (e) { toast(e.message, true); break; }
+    }
+    if (ok) toast(ok === 1 ? `Foto de ${a.name} guardada.` : `${ok} fotos de ${a.name} guardadas.`);
+    await refresh();
+  },
+  async photoRemove(a) { if (await ask(`Apagar esta foto de ${a.name}?`, 'Apagar')) run({ action: 'photoRemove', playerId: a.playerId, n: a.n }); },
+  async release(a) { if (await ask(`Soltar o cadastro de ${a.name}? Quem entrou com esse nome sai do jogo, e a pessoa certa pode entrar tocando no nome.`, 'Soltar')) run({ action: 'playerRelease', playerId: a.playerId }); },
   async removePlayer(a) { if (await ask(`Tirar ${a.name} do jogo? Os créditos dele(a) somem.`, 'Tirar')) run({ action: 'playerRemove', playerId: a.playerId }); },
   catEdit(a) { run({ action: 'catEdit', catId: a.catId, pt: val('cPt_' + a.catId), en: val('cEn_' + a.catId) }, 'Categoria salva.'); },
   async catRedo(a) { if (await ask(`Zerar os votos de "${a.name}" e refazer a categoria?`, 'Zerar votos')) run({ action: 'catRedo', catId: a.catId }); },

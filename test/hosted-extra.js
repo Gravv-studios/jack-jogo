@@ -112,10 +112,12 @@ const hostedPath = path.join(__dirname, '..', 'lib', 'hosted.js');
     if (req.method === 'GET') return send(200, match.map(pick));
     if (req.method === 'PATCH') { match.forEach((r) => Object.assign(r, body)); return send(200, match.map(pick)); }
     if (req.method === 'POST') {
+      if (rows.has(body.id) && (req.headers.prefer || '').includes('merge-duplicates')) { Object.assign(rows.get(body.id), body); return send(201); }
       if (rows.has(body.id)) return (req.headers.prefer || '').includes('ignore-duplicates') ? send(201, []) : send(409, { code: '23505' });
       rows.set(body.id, Object.assign({ version: 0, data: null }, body));
       return (req.headers.prefer || '').includes('return=minimal') ? send(201) : send(201, [pick(rows.get(body.id))]);
     }
+    if (req.method === 'DELETE') { match.forEach((r) => rows.delete(r.id)); return send(204); }
     return send(405, {});
   });
   await new Promise((r) => supa.listen(0, '127.0.0.1', r));
@@ -136,6 +138,18 @@ const hostedPath = path.join(__dirname, '..', 'lib', 'hosted.js');
   assert.equal(await sb.cas('0', '{"b":1}', '1'), true);
   await sb.backup('{"c":1}');
   assert.equal(rows.size, 2);
+  // fotos: uma linha por imagem, trocar grava por cima, apagar remove só aquela
+  assert.equal(await sb.getBlob('p1-1'), null);
+  await sb.putBlob('p1-1', 'QUJD');
+  await sb.putBlob('p1-2', 'REVG');
+  await sb.putBlob('p1-1', 'R0hJ');
+  assert.equal(await sb.getBlob('p1-1'), 'R0hJ');
+  assert.equal(rows.size, 4);
+  await sb.delBlob('p1-1');
+  assert.equal(await sb.getBlob('p1-1'), null);
+  assert.equal(await sb.getBlob('p1-2'), 'REVG');
+  assert.deepEqual(await sb.read(), { json: '{"b":1}', version: '1' }, 'a partida não é tocada pelas fotos');
+  await sb.delBlob('p1-2');
   assert.ok(supaSeen.every((x) => x.path === '/rest/v1/jack_state' && !x.auth), 'chave nova vai só no apikey');
   const legacy = supabaseStore(supaUrl, 'eyJ.chave.antiga');
   await legacy.version().catch(() => {});

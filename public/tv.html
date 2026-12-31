@@ -50,6 +50,14 @@
   .flash .en { display: block; font-size: 0.8em; }
   .verdict { font-family: var(--display); font-size: min(13vh, 9vw); line-height: 1; }
   .verdict.bad { color: var(--danger); } .verdict.good { color: var(--ok); }
+  .face.s { width: 4.4vh; height: 4.4vh; font-size: 1.8vh; margin-right: 0.8vh; }
+  .face.m { width: 14vh; height: 14vh; font-size: 5vh; border: 0.4vh solid var(--gold-deep); }
+  .face.xl { width: 30vh; height: 30vh; font-size: 11vh; border: 0.6vh solid var(--gold); box-shadow: 0 0 8vh rgba(232, 193, 90, 0.35); animation: pop 0.7s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
+  .chip { display: inline-flex; align-items: center; }
+  .chip.away { opacity: 0.45; }
+  .finalist { display: flex; flex-direction: column; align-items: center; gap: 1.6vh; }
+  .winners { display: flex; gap: 3vw; justify-content: center; align-items: center; }
+  .rank-row .who, .bar-row .who { display: flex; align-items: center; min-width: 0; }
   @keyframes pop { from { transform: scale(0.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
   @keyframes slide { from { transform: translateY(3vh); opacity: 0; } to { transform: none; opacity: 1; } }
 </style>
@@ -71,6 +79,10 @@ const title = (o) => `<h2 class="title ${o.pt.length > 60 ? 'long' : ''}">${esc(
 const kicker = (pt, en) => `<p class="kicker">${esc(pt)}<span class="en">${esc(en)}</span></p>`;
 const note = (pt, en) => `<p class="note">${pt}<span class="en">${en}</span></p>`;
 const names = (list) => list.map(esc).join(', ');
+// Rosto de uma pessoa pelo nome. Cada tela nova (e de tempos em tempos na entrada) mostra outra foto dela.
+let turn = 0;
+let screenKey = '';
+const pic = (name, cls, always) => { const ph = state && state.faces && state.faces[name]; return ph || always ? face(name, ph || [], turn, cls) : ''; };
 
 function progress(done, total, missing) {
   const wait = missing.length && missing.length <= 4
@@ -79,7 +91,7 @@ function progress(done, total, missing) {
 }
 function bars(rows, suffix) {
   const max = Math.max(1, ...rows.map((r) => r.n));
-  return `<div class="bars">${rows.map((r) => `<div class="bar-row"><span>${esc(r.pt)}${r.en && r.en !== r.pt ? ` <span class="en">${esc(r.en)}</span>` : ''}</span>
+  return `<div class="bars">${rows.map((r) => `<div class="bar-row"><span class="who">${pic(r.pt, 's')}${esc(r.pt)}${r.en && r.en !== r.pt ? ` <span class="en">${esc(r.en)}</span>` : ''}</span>
     <span class="track"><span class="fill" style="display:block;width:${Math.round((r.n / max) * 100)}%"></span></span>
     <span class="n">${suffix === '%' ? r.pct + '%' : r.n}</span></div>`).join('')}</div>`;
 }
@@ -94,7 +106,7 @@ function viewLobby(s) {
         ${s.bolao === 'open' ? note('🎰 Bolão aberto: aposte nos vencedores na aba Jogos', '🎰 Betting Pool is open: pick the winners under the Games tab') : ''}
       </div>
     </div>
-    <div class="chips">${s.players.map((n) => `<span class="chip">${esc(n)}</span>`).join('') || '<span class="chip muted">Ninguém entrou ainda · Nobody joined yet</span>'}</div>`;
+    <div class="chips">${s.players.map((x) => `<span class="chip ${x.away ? 'away' : ''}">${pic(x.name, 's', true)}${esc(x.name)}</span>`).join('') || '<span class="chip muted">Ninguém entrou ainda · Nobody joined yet</span>'}</div>`;
 }
 
 function viewCategory(s) {
@@ -102,12 +114,13 @@ function viewCategory(s) {
   if (s.step === 'closed') return kicker('Votação encerrada', 'Voting closed') + title(s.cat) + `<p class="huge" style="font-size:14vh">🥁</p>`;
   if (s.step === 'top3') {
     return kicker('Os finalistas', 'The finalists') + title(s.cat)
-      + `<div class="finalists">${s.top3.map((o) => `<div class="finalist">${esc(o.pt)}</div>`).join('') || '<div class="finalist">—</div>'}</div>`;
+      + `<div class="finalists">${s.top3.map((o) => `<div class="finalist">${pic(o.pt, 'm')}${esc(o.pt)}</div>`).join('') || '<div class="finalist">—</div>'}</div>`;
   }
   if (!s.winners.length) return title(s.cat) + note('Ninguém votou nessa.', 'Nobody voted on this one.');
   const w = s.winners;
   return kicker(w.length > 1 ? 'Empate! O prêmio vai para…' : 'E o prêmio vai para…', w.length > 1 ? "It's a tie! The award goes to…" : 'And the award goes to…')
     + `<p class="title-en" style="font-style:normal;color:var(--text)">${esc(s.cat.pt)}${same(s.cat) ? '' : ` <span class="en">· ${esc(s.cat.en)}</span>`}</p>`
+    + (w.some((o) => pic(o.pt, 'xl')) ? `<div class="winners">${w.map((o) => pic(o.pt, 'xl')).join('')}</div>` : '')
     + `<p class="big">🏆 ${w.map((o) => esc(o.pt)).join(' & ')}</p>`
     + note(`${w[0].n} de ${s.totalVotes} votos · discurso de 30 segundos!`, `${w[0].n} of ${s.totalVotes} votes · 30-second speech!`);
 }
@@ -120,7 +133,7 @@ function viewPoll(s) {
     const showOpts = ['paredao', 'tribunal', 'impeachment', 'eununca'].includes(q.kind) || (q.kind === 'custom' && q.options.length <= 6);
     const k = { paredao: ['Paredão', 'Hot Seat'], tribunal: ['Tribunal', 'Court'], correio: ['Correio Anônimo', 'Anonymous Mail'], quote: ['Quem disse isso?', 'Who said it?'], eununca: ['Eu Nunca', 'Never Have I Ever'], impeachment: ['Impeachment', 'Impeachment'], custom: ['Enquete', 'Poll'] }[q.kind];
     return kicker(k[0], k[1]) + head
-      + (showOpts ? `<div class="chips">${q.options.map((o) => `<span class="chip">${esc(o.pt)}${same(o) ? '' : ` <span class="en">· ${esc(o.en)}</span>`}</span>`).join('')}</div>` : '')
+      + (showOpts ? `<div class="chips">${q.options.map((o) => `<span class="chip">${pic(o.pt, 's')}${esc(o.pt)}${same(o) ? '' : ` <span class="en">· ${esc(o.en)}</span>`}</span>`).join('')}</div>` : '')
       + progress(q.answered, q.total, q.missing)
       + (left != null ? `<p class="kicker">${left}s</p>` : '')
       + (q.kind === 'correio' ? note(`Qualquer um pode pagar ${q.revealPrice} créditos pra revelar o autor`, `Anyone can pay ${q.revealPrice} credits to reveal the author`) : '');
@@ -131,7 +144,7 @@ function viewPoll(s) {
   }
   if (q.kind === 'paredao') {
     return kicker('Paredão — resultado', 'Hot Seat — result') + bars(r.rows, '%')
-      + (r.out ? `<p class="big" style="font-size:min(9vh,6vw)">❌ ${esc(r.out)}</p>` + note('Eliminado: fica sem votar na próxima categoria', "Eliminated: can't vote in the next category") : note('Ninguém votou.', 'Nobody voted.'));
+      + (r.out ? pic(r.out, 'm') + `<p class="big" style="font-size:min(9vh,6vw)">❌ ${esc(r.out)}</p>` + note('Eliminado: fica sem votar na próxima categoria', "Eliminated: can't vote in the next category") : note('Ninguém votou.', 'Nobody voted.'));
   }
   if (q.kind === 'tribunal') {
     const loser = r.guilty ? r.defendant : r.accuser;
@@ -144,13 +157,13 @@ function viewPoll(s) {
       + note(`${r.rows[0].n} sim × ${r.rows[1].n} não${r.passed ? ' · o apresentador paga um mico!' : ''}`, `${r.rows[0].n} yes × ${r.rows[1].n} no`);
   }
   if (q.kind === 'quote') {
-    return head + kicker('Quem disse foi', 'It was said by') + `<p class="big" style="font-size:min(11vh,7vw)">${esc(r.correct)}</p>`
+    return head + kicker('Quem disse foi', 'It was said by') + pic(r.correct, 'm') + `<p class="big" style="font-size:min(11vh,7vw)">${esc(r.correct)}</p>`
       + note(`${r.hits} de ${r.total} acertaram`, `${r.hits} of ${r.total} got it right`);
   }
   if (q.kind === 'correio') {
     const guess = r.rows.length ? kicker('Palpites do grupo', "The group's guesses") + bars(r.rows.slice(0, 4)) : '';
     const author = q.author
-      ? kicker('Quem escreveu foi', 'It was written by') + `<p class="big" style="font-size:min(10vh,7vw)">${esc(q.author)}</p>` + note(`Revelado por ${esc(q.revealedBy)}`, `Revealed by ${esc(q.revealedBy)}`)
+      ? kicker('Quem escreveu foi', 'It was written by') + pic(q.author, 'm') + `<p class="big" style="font-size:min(10vh,7vw)">${esc(q.author)}</p>` + note(`Revelado por ${esc(q.revealedBy)}`, `Revealed by ${esc(q.revealedBy)}`)
       : note(`Alguém paga ${q.revealPrice} créditos pra revelar o autor?`, `Will anyone pay ${q.revealPrice} credits to reveal the author?`);
     return title(q.title) + guess + author;
   }
@@ -160,7 +173,7 @@ function viewPoll(s) {
 function viewSurprise(s) {
   const x = s.surprise;
   return kicker('🎯 Categoria surpresa', 'Surprise category') + title(x.title)
-    + (x.step === 'reveal' ? `<p class="big">🏆 ${esc(x.target)}</p>` + note('Alguém pagou por isso. Discurso de 30 segundos!', 'Someone paid for this. 30-second speech!')
+    + (x.step === 'reveal' ? pic(x.target, 'xl') + `<p class="big">🏆 ${esc(x.target)}</p>` + note('Alguém pagou por isso. Discurso de 30 segundos!', 'Someone paid for this. 30-second speech!')
       : `<p class="huge" style="font-size:14vh">🥁</p>` + note('E o prêmio vai para…', 'And the award goes to…'));
 }
 
@@ -168,12 +181,15 @@ function viewRanking(s) {
   const r = s.ranking;
   const rows = r.rows.slice(0, 9);
   return title(r.title) + note(esc(r.unit.pt), esc(r.unit.en))
-    + `<div class="rank">${rows.map((x, i) => `<div class="rank-row"><span class="pos">${i + 1}º</span><span>${esc(x.name)}</span><span class="val">${x.value}${x.suffix || ''}</span></div>`).join('') || '<p class="note muted">Sem dados ainda · No data yet</p>'}</div>`;
+    + `<div class="rank">${rows.map((x, i) => `<div class="rank-row"><span class="pos">${i + 1}º</span><span class="who">${pic(x.name, 's')}${esc(x.name)}</span><span class="val">${x.value}${x.suffix || ''}</span></div>`).join('') || '<p class="note muted">Sem dados ainda · No data yet</p>'}</div>`;
 }
 
 function render() {
   if (!state) { paint(stageEl, `<h2 class="title">Conectando…</h2>`); return; }
   const s = state;
+  // Tela nova = outra foto de cada pessoa. Na entrada, que fica parada, troca a cada 8 segundos.
+  const key = [s.mode, s.step, s.cat && s.cat.pt, s.poll && s.poll.title.pt, s.poll && s.poll.status, s.surprise && s.surprise.step, s.ranking && s.ranking.title.pt, s.mode === 'lobby' ? Math.floor(Date.now() / 8000) : ''].join('|');
+  if (key !== screenKey) { screenKey = key; turn += 1; }
   let body = '';
   if (s.mode === 'lobby') body = viewLobby(s);
   else if (s.mode === 'category') body = viewCategory(s);

@@ -50,6 +50,61 @@ async function request(method, url, headers, body) {
   return data;
 }
 
+// ------------------------------------------------------------ rostos
+// Cada pessoa pode ter várias fotos; "turn" escolhe qual mostrar, para ir alternando ao longo do jogo.
+function hashName(t) { let h = 0; for (const c of String(t)) h = (h * 31 + c.codePointAt(0)) % 9973; return h; }
+function face(name, photos, turn, cls) {
+  const list = photos || [];
+  const k = cls ? ` ${cls}` : '';
+  if (list.length) {
+    const key = list[(hashName(name) + (turn || 0)) % list.length];
+    return `<img class="face${k}" src="/api/photo/${esc(key)}" alt="" loading="lazy">`;
+  }
+  const ini = String(name || '?').trim().split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
+  return `<span class="face none${k}" style="--h:${hashName(name) % 360}" aria-hidden="true">${esc(ini)}</span>`;
+}
+
+// Abre a galeria/câmera, corta a foto em quadrado e reduz, para subir rápido até no 4G.
+// Devolve uma lista de imagens prontas (data URL JPEG).
+function pickPhotos(many) {
+  return new Promise((resolve) => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = 'image/*';
+    if (many) input.multiple = true;
+    input.style.display = 'none';
+    input.addEventListener('change', async () => {
+      const out = [];
+      for (const file of [...input.files].slice(0, 8)) { try { out.push(await shrinkPhoto(file)); } catch (e) { /* imagem que o navegador não abre */ } }
+      input.remove();
+      resolve(out);
+    });
+    input.addEventListener('cancel', () => { input.remove(); resolve([]); });
+    document.body.appendChild(input);
+    input.click();
+  });
+}
+async function shrinkPhoto(file) {
+  const bmp = await (window.createImageBitmap
+    ? createImageBitmap(file, { imageOrientation: 'from-image' }).catch(() => createImageBitmap(file))
+    : new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = URL.createObjectURL(file); }));
+  const side = Math.min(bmp.width, bmp.height);
+  // Corta um quadrado, puxando um pouco pra cima: rosto costuma ficar na parte alta da foto.
+  const sx = (bmp.width - side) / 2;
+  const sy = Math.max(0, (bmp.height - side) * 0.3);
+  let size = 480;
+  let quality = 0.82;
+  for (let i = 0; i < 6; i += 1) {
+    const c = document.createElement('canvas');
+    c.width = size; c.height = size;
+    c.getContext('2d').drawImage(bmp, sx, sy, side, side, 0, 0, size, size);
+    const url = c.toDataURL('image/jpeg', quality);
+    if (url.length < 110000) return url; // cabe no limite do servidor
+    size = Math.round(size * 0.82); quality -= 0.06;
+  }
+  throw new Error('Foto grande demais');
+}
+
 let toastTimer = null;
 function toast(text, isError) {
   let el = document.getElementById('toast');
