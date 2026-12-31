@@ -83,4 +83,7 @@ a.btn { text-decoration: none; }
 .btn.pic { justify-content: flex-start; gap: 10px; text-align: left; }
 .thumbs { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .thumbs .t { position: relative; }
-.thumbs .t button { position: absolute; top: -6px; right: -6px; width: 22px; height: 22px; border-radius: 50%; border: 1px solid #7a2a30; background: #3a1518; color: #ffb3b3; font-size: 0.7rem; line-height: 1; cursor: pointer; padding: 0; }
+.thumbs .t .star { display: block; padding: 0; border: 0; background: none; border-radius: 50%; cursor: pointer; }
+.thumbs .t.cover .face { outline: 3px solid var(--gold); outline-offset: 1px; }
+.thumbs .t.cover::after { content: '★'; position: absolute; left: -4px; bottom: -6px; color: var(--gold); font-size: 0.95rem; text-shadow: 0 0 3px #000; pointer-events: none; }
+.thumbs .t .x { position: absolute; top: -6px; right: -6px; width: 22px; height: 22px; border-radius: 50%; border: 1px solid #7a2a30; background: #3a1518; color: #ffb3b3; font-size: 0.7rem; line-height: 1; cursor: pointer; padding: 0; }

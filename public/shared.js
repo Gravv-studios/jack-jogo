@@ -57,7 +57,7 @@ function face(name, photos, turn, cls) {
   const list = photos || [];
   const k = cls ? ` ${cls}` : '';
   if (list.length) {
-    const key = list[(hashName(name) + (turn || 0)) % list.length];
+    const key = turn === 'cover' ? list[0] : list[(hashName(name) + (turn || 0)) % list.length]; // a primeira da lista é a de destaque
     return `<img class="face${k}" src="/api/photo/${esc(key)}" alt="" loading="lazy">`;
   }
   const ini = String(name || '?').trim().split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();

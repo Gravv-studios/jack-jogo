@@ -82,7 +82,7 @@ const names = (list) => list.map(esc).join(', ');
 // Rosto de uma pessoa pelo nome. Cada tela nova (e de tempos em tempos na entrada) mostra outra foto dela.
 let turn = 0;
 let screenKey = '';
-const pic = (name, cls, always) => { const ph = state && state.faces && state.faces[name]; return ph || always ? face(name, ph || [], turn, cls) : ''; };
+const pic = (name, cls, always) => { const ph = state && state.faces && state.faces[name]; return ph || always ? face(name, ph || [], cls === 'xl' ? 'cover' : turn, cls) : ''; }; // foto grande (quem ganhou) = a de destaque
 
 function progress(done, total, missing) {
   const wait = missing.length && missing.length <= 4

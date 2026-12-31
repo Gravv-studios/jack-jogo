@@ -124,6 +124,19 @@ const jpeg = (seed, size) => { const b = Buffer.alloc(size || 600, seed); b[0] =
   const next = await up({ 'x-pin': pin }, { playerId: id.Gordin, data: jpeg(21) });
   assert.equal(next.data.key, `${id.Gordin}-21`);
 
+  // --- foto de destaque: vem na frente da lista; apagar tira o destaque; dá pra marcar já no envio
+  const gordinFirst = async () => (await roster()).find((x) => x.name === 'Gordin').photos[0];
+  await admin('photoCover', { playerId: id.Gordin, n: 7 });
+  assert.equal(await gordinFirst(), `${id.Gordin}-7`);
+  assert.equal((await adminView()).players.find((x) => x.name === 'Gordin').cover, 7);
+  await admin('photoCover', { playerId: id.Gordin, n: 99 }, 400);
+  await admin('photoRemove', { playerId: id.Gordin, n: 7 });
+  assert.equal(await gordinFirst(), `${id.Gordin}-1`);
+  const cov = await up({ 'x-pin': pin }, { playerId: id.Gordin, data: jpeg(22), cover: true });
+  assert.equal(cov.data.key, `${id.Gordin}-22`);
+  assert.equal(await gordinFirst(), `${id.Gordin}-22`);
+  assert.equal((await tv()).faces.Gordin[0], `${id.Gordin}-22`);
+
   // --- quem entrou digitando o nome pode ser cadastrado depois: continua no jogo e passa a ficar no cadastro
   await admin('playerAddMany', { text: 'ze' });
   await admin('playerAdd', { name: 'Zé' }, 400);
@@ -149,6 +162,7 @@ const jpeg = (seed, size) => { const b = Buffer.alloc(size || 600, seed); b[0] =
   assert.deepEqual(a.players.map((p) => p.name), ['Lucas', 'Gordin', 'Birão', 'Gringo', 'Zé']);
   assert.ok(a.players.every((p) => p.away && p.credits === a.settings.startCredits));
   assert.equal(a.players.find((p) => p.name === 'Gordin').photos.length, 20);
+  assert.equal(a.players.find((p) => p.name === 'Gordin').cover, 22);
   assert.equal((await fetch(`${base}/api/photo/${id.Gordin}-1`)).status, 200);
   assert.equal((await call('GET', '/api/state', { 'x-token': gringo.data.token })).status, 401);
   // pessoa nova depois de zerar não reaproveita o número de ninguém

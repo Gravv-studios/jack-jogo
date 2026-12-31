@@ -159,7 +159,7 @@ function viewGames(s) {
 
 function viewPlayers(s) {
   const rows = s.players.map((p) => {
-    const thumbs = p.photos.map((n) => `<span class="t"><img class="face" src="/api/photo/${esc(p.id)}-${n}" alt="Foto de ${esc(p.name)}"><button aria-label="Apagar esta foto de ${esc(p.name)}" ${act('photoRemove', { playerId: p.id, n, name: p.name })}>✕</button></span>`).join('');
+    const thumbs = p.photos.map((n) => `<span class="t ${p.cover === n ? 'cover' : ''}"><button class="star" aria-label="${p.cover === n ? 'Tirar o destaque desta foto' : 'Marcar como foto de destaque'} de ${esc(p.name)}" aria-pressed="${p.cover === n}" ${act('do', { action: 'photoCover', playerId: p.id, n })}><img class="face" src="/api/photo/${esc(p.id)}-${n}" alt="Foto de ${esc(p.name)}"></button><button class="x" aria-label="Apagar esta foto de ${esc(p.name)}" ${act('photoRemove', { playerId: p.id, n, name: p.name })}>✕</button></span>`).join('');
     return `<div class="item stack"><div class="row"><div class="grow"><strong>${esc(p.name)}</strong> ${p.lang === 'en' ? '🇺🇸' : ''} ${p.away ? '<span class="tag">ainda não entrou</span>' : '<span class="tag done">no jogo</span>'} ${p.silenced ? '<span class="tag live">eliminado</span>' : ''}<br>
       <span class="muted small num">💰 ${p.credits} · gastou ${p.spent} · comprou ${p.bought}x · código de retorno ${esc(p.code)}</span></div></div>
       <div class="thumbs">${thumbs || face(p.name, [], 0)}<button class="btn sm" ${act('photoAdd', { playerId: p.id, name: p.name })}>📷 ${p.photos.length ? 'Mais fotos' : 'Colocar fotos'}</button></div>
@@ -171,8 +171,8 @@ function viewPlayers(s) {
       <textarea id="newPeople" placeholder="Um nome por linha" aria-label="Nomes para cadastrar"></textarea>
       <button class="btn sm primary" ${act('peopleAdd')}>Cadastrar</button></div>
     <div class="stack" style="margin-top:12px"><button class="btn sm" ${act('photoBulk')}>📷 Enviar fotos pelo nome do arquivo</button>
-      <p class="muted small" style="margin:0">Escolha várias de uma vez: o nome do arquivo diz de quem é a foto. Exemplos: wata.jpg, wata 2.jpg, gordin.png, birão praia.jpeg.</p></div>
-    <p class="muted small" style="margin:10px 0 8px">Quem está cadastrado aparece na tela de entrada e entra tocando no próprio nome. Cada pessoa pode ter até 20 fotos, que vão se alternando no jogo. "Soltar" serve pra quando alguém entrou no nome errado. +2 pra mico voluntário e +3 pra quem ganhar um jogo ao vivo.</p>
+      <p class="muted small" style="margin:0">Escolha várias de uma vez: o nome do arquivo diz de quem é a foto. Exemplos: wata.jpg, wata 2.jpg, gordin.png, birão praia.jpeg. Com "destaque" no nome (calil destaque.jpg) a foto já entra como a de destaque.</p></div>
+    <p class="muted small" style="margin:10px 0 8px">Quem está cadastrado aparece na tela de entrada e entra tocando no próprio nome. Cada pessoa pode ter até 20 fotos, que vão se alternando no jogo. Toque numa foto pra marcar como destaque (★): é a que aparece na tela de entrada e quando a pessoa ganha. "Soltar" serve pra quando alguém entrou no nome errado. +2 pra mico voluntário e +3 pra quem ganhar um jogo ao vivo.</p>
     ${rows || '<p class="muted">Ninguém cadastrado ainda.</p>'}</div></details>`;
 }
 
@@ -355,7 +355,7 @@ document.getElementById('bulkPhotos').addEventListener('change', async (e) => {
     if (!p) { lost.push(`${file.name} (nome não bate com ninguém)`); continue; }
     try {
       const data = await shrinkPhoto(file);
-      await request('POST', '/api/photo', headers(), { playerId: p.id, data });
+      await request('POST', '/api/photo', headers(), { playerId: p.id, data, cover: /(^| )destaque( |$)/.test(foldName(file.name.replace(/\.[a-z0-9]+$/i, ''))) });
       ok += 1;
     } catch (err) { lost.push(`${file.name} (${err.message || 'não abriu'})`); }
   }

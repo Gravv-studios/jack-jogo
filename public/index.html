@@ -148,13 +148,13 @@ function viewJoin() {
   const head = `<div><h1>JACK<br>AWARDS</h1><p class="center muted" style="margin-top:10px">${t('tagline')}</p></div>`;
   if (claim) {
     return `<div class="wrap join">${head}
-      <div class="stack center">${face(claim.name, claim.photos, 0, 'lg')}<h2>${esc(claim.name)}</h2></div>
+      <div class="stack center">${face(claim.name, claim.photos, 'cover', 'lg')}<h2>${esc(claim.name)}</h2></div>
       <div class="stack"><div><label for="joinCode">${t('codeFor', esc(claim.name))}</label><input type="text" id="joinCode" inputmode="numeric" maxlength="3" autocomplete="off"></div>
         <button class="btn primary block" ${act('join')}>${t('enter')}</button>
         <button class="btn ghost block" ${act('unclaim')}>${t('back')}</button></div></div>`;
   }
   const people = roster.length ? `<div class="stack"><p class="center"><strong>${t('whoAreYou')}</strong></p>
-      <div class="people">${roster.map((x) => `<button class="person ${x.away ? '' : 'in'}" ${act('pick', { id: x.id })}>${face(x.name, x.photos, 0, 'lg')}<span>${esc(x.name)}</span>${x.away ? '' : `<span class="muted small">${t('alreadyIn')}</span>`}</button>`).join('')}</div></div>` : '';
+      <div class="people">${roster.map((x) => `<button class="person ${x.away ? '' : 'in'}" ${act('pick', { id: x.id })}>${face(x.name, x.photos, 'cover', 'lg')}<span>${esc(x.name)}</span>${x.away ? '' : `<span class="muted small">${t('alreadyIn')}</span>`}</button>`).join('')}</div></div>` : '';
   return `<div class="wrap join" ${roster.length ? 'style="justify-content:flex-start;padding-top:24px;padding-bottom:24px"' : ''}>${head}${langs}${people}
     <div class="stack">
       <div><label for="joinName">${roster.length ? t('notListed') + ' ' : ''}${t('yourName')}</label><input type="text" id="joinName" maxlength="18" autocomplete="off" autocapitalize="words"></div>
