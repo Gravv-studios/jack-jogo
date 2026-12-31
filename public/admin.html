@@ -30,6 +30,7 @@
 </head>
 <body>
 <div class="wrap" id="app"></div>
+<input type="file" id="bulkPhotos" accept="image/*" multiple hidden aria-label="Fotos pelo nome do arquivo">
 <script src="/shared.js"></script>
 <script>
 'use strict';
@@ -169,6 +170,8 @@ function viewPlayers(s) {
     <div class="stack"><label for="newPeople">Cadastrar pessoas</label>
       <textarea id="newPeople" placeholder="Um nome por linha" aria-label="Nomes para cadastrar"></textarea>
       <button class="btn sm primary" ${act('peopleAdd')}>Cadastrar</button></div>
+    <div class="stack" style="margin-top:12px"><button class="btn sm" ${act('photoBulk')}>📷 Enviar fotos pelo nome do arquivo</button>
+      <p class="muted small" style="margin:0">Escolha várias de uma vez: o nome do arquivo diz de quem é a foto. Exemplos: wata.jpg, wata 2.jpg, gordin.png, birão praia.jpeg.</p></div>
     <p class="muted small" style="margin:10px 0 8px">Quem está cadastrado aparece na tela de entrada e entra tocando no próprio nome. Cada pessoa pode ter até 8 fotos, que vão se alternando no jogo. "Soltar" serve pra quando alguém entrou no nome errado. +2 pra mico voluntário e +3 pra quem ganhar um jogo ao vivo.</p>
     ${rows || '<p class="muted">Ninguém cadastrado ainda.</p>'}</div></details>`;
 }
@@ -302,6 +305,7 @@ const ACTIONS = {
     if (ok) toast(ok === 1 ? `Foto de ${a.name} guardada.` : `${ok} fotos de ${a.name} guardadas.`);
     await refresh();
   },
+  photoBulk() { document.getElementById('bulkPhotos').click(); },
   async photoRemove(a) { if (await ask(`Apagar esta foto de ${a.name}?`, 'Apagar')) run({ action: 'photoRemove', playerId: a.playerId, n: a.n }); },
   async release(a) { if (await ask(`Soltar o cadastro de ${a.name}? Quem entrou com esse nome sai do jogo, e a pessoa certa pode entrar tocando no nome.`, 'Soltar')) run({ action: 'playerRelease', playerId: a.playerId }); },
   async removePlayer(a) { if (await ask(`Tirar ${a.name} do jogo? Os créditos dele(a) somem.`, 'Tirar')) run({ action: 'playerRemove', playerId: a.playerId }); },
@@ -325,6 +329,40 @@ const ACTIONS = {
     if (await ask('Isso apaga jogadores, votos e créditos. Digite ZERAR para confirmar.', 'Zerar partida', 'ZERAR')) run({ action: 'resetGame', confirm: 'ZERAR' }, 'Partida zerada.');
   },
 };
+
+// Fotos em lote: o nome do arquivo diz de quem é ("wata.jpg", "wata 2.jpg", "birão praia.png").
+const foldName = (t) => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+function whoseFile(fileName, players) {
+  const base = foldName(String(fileName).replace(/\.[a-z0-9]+$/i, ''));
+  let best = null;
+  let bestLen = 0;
+  for (const p of players) {
+    const n = foldName(p.name);
+    if (!n || n.length <= bestLen || !base.startsWith(n)) continue;
+    const rest = base.slice(n.length);
+    if (rest === '' || /^[ \d]/.test(rest)) { best = p; bestLen = n.length; }
+  }
+  return best;
+}
+document.getElementById('bulkPhotos').addEventListener('change', async (e) => {
+  const files = [...e.target.files];
+  e.target.value = '';
+  if (!files.length || !state) return;
+  let ok = 0;
+  const lost = [];
+  for (const file of files) {
+    const p = whoseFile(file.name, state.players);
+    if (!p) { lost.push(`${file.name} (nome não bate com ninguém)`); continue; }
+    try {
+      const data = await shrinkPhoto(file);
+      await request('POST', '/api/photo', headers(), { playerId: p.id, data });
+      ok += 1;
+    } catch (err) { lost.push(`${file.name} (${err.message || 'não abriu'})`); }
+  }
+  const good = ok === 1 ? '1 foto guardada.' : `${ok} fotos guardadas.`;
+  toast(lost.length ? `${good} Ficou de fora: ${lost.join(', ')}` : good, lost.length > 0);
+  await refresh();
+});
 
 document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-act]');
