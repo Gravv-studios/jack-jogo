@@ -134,7 +134,8 @@ function viewCeremony(s) {
       <span class="tag ${STATUS[c.status][1]}">${STATUS[c.status][0]}</span> ${c.status === 'voting' ? `<span class="muted small num">${c.voted}/${c.total}</span>` : ''}</div>${b}</div></div>`;
   }).join('');
   const bo = s.bolao;
-  return `<details class="card" id="dCer" open><summary>🏆 Cerimônia</summary><div class="in">${rows}
+  return `<details class="card" id="dCer" open><summary>🏆 Cerimônia</summary><div class="in">
+    <div class="row" style="margin-bottom:10px"><button class="btn sm" ${act('catRedoAll')}>↺ Recomeçar todas as perguntas</button></div>${rows}
     <h4>Bolão</h4>
     <p class="muted small">Apostas ${bo.status === 'open' ? 'abertas' : 'fechadas'} · ${bo.picked} de ${s.present} já apostaram. Abrir a primeira categoria fecha as apostas sozinho.</p>
     <div class="row" style="margin-top:8px">${bo.status === 'open' ? btn('Fechar apostas', 'bolaoStatus', { status: 'locked' }) : btn('Reabrir apostas', 'bolaoStatus', { status: 'open' })}
@@ -331,6 +332,7 @@ const ACTIONS = {
   async release(a) { if (await ask(`Soltar o cadastro de ${a.name}? Quem entrou com esse nome sai do jogo, e a pessoa certa pode entrar tocando no nome.`, 'Soltar')) run({ action: 'playerRelease', playerId: a.playerId }); },
   async removePlayer(a) { if (await ask(`Tirar ${a.name} do jogo? Os créditos dele(a) somem.`, 'Tirar')) run({ action: 'playerRemove', playerId: a.playerId }); },
   catEdit(a) { run({ action: 'catEdit', catId: a.catId, pt: val('cPt_' + a.catId), en: val('cEn_' + a.catId) }, 'Categoria salva.'); },
+  async catRedoAll() { if (await ask('Recomeçar todas as perguntas? Os votos e os vencedores de agora são apagados. Pessoas, fotos e créditos ficam.', 'Recomeçar')) run({ action: 'catRedoAll' }, 'Perguntas recomeçadas.'); },
   async catRedo(a) { if (await ask(`Zerar os votos de "${a.name}" e refazer a categoria?`, 'Zerar votos')) run({ action: 'catRedo', catId: a.catId }); },
   async catDelete(a) { if (await ask(`Excluir a categoria "${a.name}"?`, 'Excluir')) run({ action: 'catDelete', catId: a.catId }); },
   async catAddMany() { if (await run({ action: 'catAddMany', text: document.getElementById('ncMany').value }, 'Categorias adicionadas.')) clear('ncMany'); },

@@ -95,6 +95,15 @@ const until = async (what, test, ms) => {
   assert.equal(t.step, 'voting');
   assert.equal(t.auto, false);
 
+  // recomeçar as perguntas: tudo volta a "aguardando", a lista esvazia e ninguém é tirado do cadastro
+  await admin('catRedoAll');
+  a = await adminView();
+  assert.ok(a.categories.every((c) => c.status === 'pending'));
+  assert.equal(a.winnersText, '');
+  assert.equal(a.players.length, 3);
+  assert.equal(a.present, 3);
+  assert.equal((await tv()).mode, 'lobby');
+
   server.close();
   fs.rmSync(process.env.JACK_DATA, { recursive: true, force: true });
   console.log(`OK: piloto automático passou (${HOSTED ? 'versão hospedada' : 'servidor do Mac'}).`);
