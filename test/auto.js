@@ -95,6 +95,24 @@ const until = async (what, test, ms) => {
   assert.equal(t.step, 'voting');
   assert.equal(t.auto, false);
 
+  // abertura: o telão recebe o elenco e o relógio; sem piloto automático, volta pra entrada quando acaba
+  await admin('autoStop');
+  await admin('catClose', { catId: (await adminView()).categories.find((c) => c.status === 'voting').id });
+  await admin('introStart');
+  t = await tv();
+  assert.equal(t.mode, 'intro');
+  assert.deepEqual(t.intro.cast, ['Ana', 'Beto', 'Caio']);
+  assert.ok(t.intro.t < 200, `relógio da abertura ${t.intro.t}`);
+  await until('entrada depois da abertura', (s) => s.mode === 'lobby', 6000);
+  // com o piloto ligado, a abertura toca inteira e depois vem a pergunta
+  await admin('catRedoAll');
+  const began = Date.now();
+  await admin('introStart');
+  await admin('autoStart');
+  await until('primeira pergunta depois da abertura', (s) => s.mode === 'category' && s.step === 'voting', 6000);
+  assert.ok(Date.now() - began >= 1230, `o piloto cortou a abertura (${Date.now() - began} ms)`); // 61,5 s na escala do teste
+  await admin('autoStop');
+
   // recomeçar as perguntas: tudo volta a "aguardando", a lista esvazia e ninguém é tirado do cadastro
   await admin('catRedoAll');
   a = await adminView();

@@ -96,7 +96,7 @@ function viewLive(s) {
   } else if (st.mode === 'mata') {
     h += `<p>Mata-Mata rodando: ${s.mata.done} de ${s.present} terminaram.</p><div class="row">${btn('Encerrar e mostrar ranking', 'mataEnd', {}, 'primary')}</div>`;
   } else {
-    h += `<p class="muted small">${{ lobby: 'Tela de entrada com QR Code.', ranking: 'Ranking no telão.', text: 'Texto no telão.' }[st.mode] || ''}</p>`;
+    h += `<p class="muted small">${{ lobby: 'Tela de entrada com QR Code.', ranking: 'Ranking no telão.', text: 'Texto no telão.', intro: '🎬 Abertura rodando no telão (1 minuto). Depois volta pra entrada, ou segue pra primeira pergunta se o piloto automático estiver ligado.' }[st.mode] || ''}</p>`;
   }
   const au = s.auto;
   const auto = au.on
@@ -108,7 +108,7 @@ function viewLive(s) {
         <button class="btn sm primary" ${act('autoStart')}>▶️ Ligar piloto automático</button></div>
         <p class="muted small">Ligado, o jogo passa de uma pergunta pra outra sozinho e você joga junto.</p></div>`;
   return `<section class="card stack"><h3>🎬 Agora no telão</h3>${auto}${h}
-    <div class="row">${btn('Tela de entrada', 'stage', { mode: 'lobby' })}${btn('Ranking de créditos', 'stage', { mode: 'ranking', kind: 'credits' })}${btn('Corrupto do Ano', 'stage', { mode: 'ranking', kind: 'corrupto' })}</div></section>`;
+    <div class="row">${btn('🎬 Abertura com música', 'introStart', {})}${btn('Tela de entrada', 'stage', { mode: 'lobby' })}${btn('Ranking de créditos', 'stage', { mode: 'ranking', kind: 'credits' })}${btn('Corrupto do Ano', 'stage', { mode: 'ranking', kind: 'corrupto' })}</div></section>`;
 }
 
 function viewWinners(s) {

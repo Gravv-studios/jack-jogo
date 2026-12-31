@@ -98,6 +98,12 @@ async function admin(action, args, expectFail) {
   screen = await tv();
   assert.deepEqual(screen.winners.map((w) => w.pt), ['Bia']); // 4 votos (2 comprados) contra 3
   assert.equal(screen.winners[0].n, 4);
+  // suspense do drop: o telão recebe quanto falta pro vencedor aparecer, e o aviso de "você ganhou" só chega depois
+  assert.ok(screen.dropIn > 2000 && screen.dropIn <= 4500, `dropIn ${screen.dropIn}`);
+  assert.ok(!(await view(T.Bia)).inbox.some((m) => m.pt.includes('Você ganhou')), 'vencedor avisado antes da hora');
+  await new Promise((r) => setTimeout(r, screen.dropIn + 150));
+  assert.equal((await tv()).dropIn, undefined);
+  assert.ok((await view(T.Bia)).inbox.some((m) => m.pt.includes('Você ganhou')));
   assert.equal((await view(T.Ana)).bolao.score, 1);
   assert.equal((await view(T.Mike)).bolao.score, 0);
 

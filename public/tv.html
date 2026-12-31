@@ -63,11 +63,33 @@
   .finalist { display: flex; flex-direction: column; align-items: center; gap: 1.6vh; }
   .winners { display: flex; gap: 3vw; justify-content: center; align-items: center; }
   .rank-row .who, .bar-row .who { display: flex; align-items: center; min-width: 0; }
+  /* abertura e drop */
+  .intro-line { font-family: var(--display); font-size: min(8.5vh, 5.6vw); line-height: 1.1; max-width: 86vw; text-wrap: balance; animation: fadeup 1.1s ease both; }
+  .intro-en { font-size: min(3.8vh, 2.7vw); animation: fadeup 1.1s 0.35s ease both; }
+  .cast { display: flex; flex-direction: column; align-items: center; gap: 2.4vh; }
+  .cast .face { width: 46vh; height: 46vh; font-size: 15vh; border: 0.7vh solid var(--gold); box-shadow: 0 0 9vh rgba(232, 193, 90, 0.5); animation: castin 0.3s cubic-bezier(0.2, 1.5, 0.4, 1) both; }
+  .cast.alt .face { animation-name: castin2; }
+  .cast .name { font-family: var(--display); font-size: min(13vh, 9vw); line-height: 1; color: var(--gold); text-shadow: 0 0 6vh rgba(232, 193, 90, 0.45); animation: fadeup 0.3s 0.06s ease both; }
+  .logo { font-family: var(--display); font-size: min(27vh, 15vw); line-height: 0.95; letter-spacing: 0.04em; color: var(--gold); text-shadow: 0 0 9vh rgba(232, 193, 90, 0.65); animation: slam 0.45s cubic-bezier(0.2, 1.6, 0.4, 1) both, beat 0.4s 0.45s ease-out infinite; }
+  .mosaic { display: flex; flex-wrap: wrap; justify-content: center; gap: 1.4vh; max-width: 92vw; }
+  .mosaic .face { width: 11vh; height: 11vh; font-size: 3.6vh; border: 0.3vh solid var(--gold-deep); animation: pop 0.5s both; animation-delay: calc(var(--i) * 70ms); }
+  .dots { font-family: var(--display); font-size: 20vh; line-height: 1; color: var(--gold); animation: beat 0.4s ease-out infinite; }
+  .count { font-family: var(--display); font-size: 44vh; line-height: 1; color: var(--gold); animation: slam 0.3s ease-out both; }
+  .flashbang { position: fixed; inset: 0; z-index: 5; background: #fff3c4; pointer-events: none; animation: flashbang 0.9s ease-out both; }
+  .onbeat { animation: pop 0.7s cubic-bezier(0.2, 1.4, 0.4, 1) both, beat 0.4s 0.7s ease-out 24; }
+  @keyframes fadeup { from { transform: translateY(2.5vh); opacity: 0; } to { transform: none; opacity: 1; } }
+  @keyframes castin { from { transform: scale(1.5) rotate(-7deg); opacity: 0; } to { transform: none; opacity: 1; } }
+  @keyframes castin2 { from { transform: scale(1.5) rotate(7deg); opacity: 0; } to { transform: none; opacity: 1; } }
+  @keyframes slam { from { transform: scale(3.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  @keyframes beat { from { transform: scale(1.07); } to { transform: scale(1); } }
+  @keyframes flashbang { from { opacity: 0.9; } to { opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .flashbang { display: none; } .logo, .dots, .onbeat { animation: none; } }
   @keyframes pop { from { transform: scale(0.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
   @keyframes slide { from { transform: translateY(3vh); opacity: 0; } to { transform: none; opacity: 1; } }
 </style>
 </head>
 <body>
+<input type="file" id="musicFile" accept="audio/*" hidden>
 <div id="app"><header class="bar" id="bar"></header><main class="stage"><div class="stage-body" id="stage"></div><div id="over"></div></main></div>
 <script src="/shared.js"></script>
 <script>
@@ -82,11 +104,14 @@ let offline = false;
 // O navegador só deixa tocar depois de um clique na página: por isso o botão "ligar o som" na barra.
 let actx = null;
 let noiseBuf = null;
+let muted = false; // desligado no botão: só o botão liga de novo
 const soundOn = () => !!actx && actx.state === 'running';
+function ensureCtx() { if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)(); return actx; }
 function unlockSound() {
+  if (muted) return;
   try {
-    if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
-    if (actx.state !== 'running') actx.resume().then(() => { SFX.open(); render(); });
+    ensureCtx();
+    if (actx.state !== 'running') actx.resume().then(() => { sceneKey = null; if (!song) SFX.open(); render(); });
   } catch (e) { /* navegador sem som: o jogo segue mudo */ }
 }
 function tone(freq, at, dur, type, vol) {
@@ -124,8 +149,8 @@ const SFX = {
   open() { [523, 659, 784].forEach((f, i) => tone(f, i * 0.12, 0.22, 'triangle', 0.22)); tone(1047, 0.36, 0.5, 'triangle', 0.25); }, // votação aberta
   vote() { tone(1320, 0, 0.09, 'sine', 0.12); }, // entrou um voto
   allIn() { tone(880, 0, 0.1, 'sine', 0.18); tone(1175, 0.1, 0.2, 'sine', 0.18); }, // todo mundo votou
-  drum() { // rufar de tambores, acelerando até a batida final
-    let t = 0;
+  drum(at) { // rufar de tambores (3,5 s), acelerando até a batida final
+    let t = at || 0;
     for (let i = 0; i < 46; i += 1) { hit(t, 0.06, 0.12 + i * 0.006, 1500); t += Math.max(0.045, 0.12 - i * 0.002); }
     hit(t + 0.02, 0.5, 0.5, 900);
   },
@@ -154,10 +179,10 @@ function cues(s) {
         if (s.step === 'voting') SFX.open();
         else if (s.step === 'closed') SFX.drum();
         else if (s.step === 'top3') SFX.top3();
-        else if (s.winners && s.winners.length) SFX.win(); else SFX.none();
+        else if (!s.winners || !s.winners.length) SFX.none(); // com vencedor, o som sai na hora marcada (reveal)
       } else if (s.mode === 'poll' && s.poll) (s.poll.status === 'open' ? SFX.open : SFX.result)();
       else if (s.mode === 'surprise' && s.surprise) (s.surprise.step === 'reveal' ? SFX.win : SFX.drum)();
-      else if (s.mode === 'ranking') SFX.win();
+      else if (s.mode === 'ranking') { if (!(song && s.rankKind === 'awards')) SFX.win(); }
       else if (s.mode === 'mata') SFX.open();
     }
   } else if (s.mode === 'category' && s.step === 'voting' && s.voted > votedSeen) (s.voted >= s.total ? SFX.allIn : SFX.vote)();
@@ -166,8 +191,158 @@ function cues(s) {
   if (ft && ft !== flashSeen && !first) SFX.cash();
   flashSeen = ft;
 }
-document.addEventListener('click', unlockSound);
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-do]');
+  if (b && b.dataset.do === 'music') { unlockSound(); document.getElementById('musicFile').click(); return; }
+  if (b && b.dataset.do === 'sound') {
+    if (soundOn()) { muted = true; stopMusic(0.05); actx.suspend().then(render); } else { muted = false; unlockSound(); }
+    return;
+  }
+  unlockSound();
+});
 document.addEventListener('keydown', unlockSound);
+
+// ------------------------------------------------------------ música do jogo
+// O arquivo é escolhido aqui no telão e fica guardado neste navegador (não sobe pra internet).
+// A batida do começo vira o fundo do jogo; o vencedor e o logo da abertura aparecem cravados no drop.
+const MUSIC = { beat: 0.4, hit: 48, lead: 88, loopBars: 16 }; // 150 bpm; o grave explode aos 48 s, 88 batidas depois de a batida entrar (12,8 s)
+let song = null; // a música inteira
+let bed = null; // do começo até o fim do laço da batida, com a emenda suavizada
+let songName = '';
+let songMsg = '';
+let T = { hit: MUSIC.hit, a: MUSIC.hit - MUSIC.lead * MUSIC.beat, b: 0 }; // tempos medidos no arquivo carregado
+let playing = null; // { key, src, gain, t0 } · t0 = instante em que a música estaria no segundo zero
+let sceneKey = null;
+
+function idb(mode, fn) {
+  return new Promise((resolve, reject) => {
+    const open = indexedDB.open('jack-awards', 1);
+    open.onupgradeneeded = () => open.result.createObjectStore('kv');
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const tx = open.result.transaction('kv', mode);
+      const req = fn(tx.objectStore('kv'));
+      tx.oncomplete = () => { open.result.close(); resolve(req && req.result); };
+      tx.onerror = () => reject(tx.error);
+    };
+  });
+}
+// Mede o instante exato do drop (cada navegador lê o mp3 com alguns milésimos de diferença) e monta o laço da batida.
+function prepareSong() {
+  const sr = song.sampleRate;
+  const x = song.getChannelData(0);
+  const win = Math.round(sr * 0.01);
+  const rms = (i) => { let s = 0; for (let k = i; k < i + win; k += 1) s += x[k] * x[k]; return Math.sqrt(s / win); };
+  let hit = MUSIC.hit;
+  const from = Math.round((MUSIC.hit - 0.3) * sr);
+  if (from - 12 * win > 0 && from + sr < x.length) {
+    let base = 0;
+    for (let j = 1; j <= 10; j += 1) base += rms(from - j * win) / 10;
+    for (let i = from; i < from + sr * 0.6; i += Math.round(win / 4)) if (rms(i) > base * 2.2 + 0.02) { hit = i / sr; break; }
+  }
+  const a = Math.max(0.05, hit - MUSIC.lead * MUSIC.beat - 0.004);
+  const A = Math.round(a * sr);
+  const B = Math.min(x.length, A + Math.round(MUSIC.loopBars * 4 * MUSIC.beat * sr));
+  const xf = Math.min(A, Math.round(sr * 0.03));
+  bed = actx.createBuffer(song.numberOfChannels, B, sr);
+  for (let c = 0; c < song.numberOfChannels; c += 1) {
+    const src = song.getChannelData(c);
+    const dst = bed.getChannelData(c);
+    dst.set(src.subarray(0, B));
+    for (let i = 0; i < xf; i += 1) { const w = i / xf; dst[B - xf + i] = src[B - xf + i] * (1 - w) + src[A - xf + i] * w; } // o fim do laço escorrega pro começo dele
+  }
+  T = { hit, a: A / sr, b: B / sr };
+}
+async function loadSong(data, name, keep) {
+  try {
+    ensureCtx();
+    song = await actx.decodeAudioData(data.slice(0));
+    songName = name || 'música';
+    prepareSong();
+    songMsg = '';
+    if (keep) await idb('readwrite', (st) => st.put({ name: songName, data }, 'music'));
+  } catch (e) { song = null; bed = null; songMsg = 'não consegui ler esse arquivo'; }
+  sceneKey = null;
+  render();
+}
+document.getElementById('musicFile').addEventListener('change', async (e) => {
+  const f = e.target.files[0];
+  e.target.value = '';
+  if (f) loadSong(await f.arrayBuffer(), f.name, true);
+});
+idb('readonly', (st) => st.get('music')).then((rec) => { if (rec && rec.data) loadSong(rec.data, rec.name, false); }).catch(() => {});
+
+function stopMusic(fade) {
+  if (!playing) return;
+  const p = playing;
+  playing = null;
+  const t = actx.currentTime;
+  p.gain.gain.cancelScheduledValues(t);
+  p.gain.gain.setValueAtTime(p.gain.gain.value, t);
+  p.gain.gain.linearRampToValueAtTime(0.0001, t + fade);
+  try { p.src.stop(t + fade + 0.05); } catch (e) { /* já parou */ }
+}
+function playMusic(key, buffer, offset, vol, o) {
+  const opt = o || {};
+  stopMusic(opt.out != null ? opt.out : 0.5);
+  const src = actx.createBufferSource();
+  const gain = actx.createGain();
+  src.buffer = buffer;
+  if (opt.loop) { src.loop = true; src.loopStart = T.a; src.loopEnd = T.b; }
+  const t = actx.currentTime + (opt.delay || 0);
+  gain.gain.setValueAtTime(0.0001, t);
+  gain.gain.linearRampToValueAtTime(vol, t + (opt.in || 0.04));
+  src.connect(gain); gain.connect(actx.destination);
+  const off = Math.max(0, Math.min(offset, buffer.duration - 0.1));
+  src.start(t, off);
+  playing = { key, src, gain, vol, t0: t - off };
+}
+// Qual trecho toca em cada tela.
+function score(s) {
+  if (!song || !soundOn()) return;
+  const cat = s.mode === 'category';
+  let key = 'bed';
+  if (s.mode === 'intro') key = 'intro';
+  else if (cat && s.step === 'winner' && s.winners && s.winners.length) key = 'drop|' + s.cat.pt;
+  else if (cat && (s.step === 'closed' || s.step === 'top3')) key = 'none';
+  else if (s.mode === 'ranking' && s.rankKind === 'awards') key = 'final';
+  const vol = s.mode === 'lobby' ? 0.5 : cat && s.step === 'voting' ? 0.26 : 0.32;
+  if (key === sceneKey) {
+    if (key === 'bed' && playing && playing.vol !== vol) { playing.vol = vol; playing.gain.gain.setTargetAtTime(vol, actx.currentTime, 0.4); }
+    return;
+  }
+  const before = sceneKey;
+  sceneKey = key;
+  if (key === 'none') stopMusic(1.2); // silêncio de suspense: só os tambores
+  else if (key === 'intro') { const t = introT(); playMusic(key, song, Math.max(0, t), 0.9, { delay: Math.max(0, -t), out: 0.3 }); }
+  else if (key === 'final') playMusic(key, song, T.hit, 0.9, { out: 0.2 });
+  else if (key === 'bed') playMusic(key, bed, s.mode === 'lobby' && !before ? 0 : T.a, vol, { loop: true, out: 1.5, in: before ? 1.2 : 0.3 });
+  else { // drop: o grave cai no instante exato em que o vencedor aparece
+    const left = Math.max(0, (dropLocal - performance.now()) / 1000);
+    playMusic(key, song, T.hit - left, 0.9, { in: left > 0.3 ? 0.25 : 0.02, out: 0.3 });
+  }
+}
+
+// ------------------------------------------------------------ relógios da abertura e do suspense
+let introOrigin = null; // instante local em que a abertura estaria no segundo zero
+let introRun = 0; // conta as aberturas
+let dropKey = null;
+let dropLocal = 0; // instante local em que o vencedor aparece
+let revealKey = null;
+let suspenseKey = null;
+const introT = () => (playing && playing.key === 'intro' && soundOn() ? actx.currentTime - playing.t0 : (performance.now() - (introOrigin || performance.now())) / 1000);
+function clocks(s) { // chamado a cada leitura do servidor
+  if (s.intro) {
+    const o = performance.now() - s.intro.t;
+    if (introOrigin == null || Math.abs(o - introOrigin) > 3000) { introOrigin = o; introRun += 1; } else introOrigin = Math.min(introOrigin, o);
+  } else introOrigin = null;
+  if (s.mode === 'category' && s.step === 'winner') {
+    const k = s.cat.pt;
+    const at = performance.now() + (s.dropIn || 0);
+    if (dropKey !== k) { dropKey = k; dropLocal = at; } else if (s.dropIn) dropLocal = Math.min(dropLocal, at);
+  } else { dropKey = null; revealKey = null; suspenseKey = null; }
+}
+const holding = (s) => s.mode === 'category' && s.step === 'winner' && s.winners && s.winners.length > 0 && performance.now() < dropLocal;
 
 // Português em destaque, inglês embaixo. Se os dois forem iguais (nomes), mostra uma vez só.
 const same = (o) => !o.en || o.en === o.pt;
@@ -213,10 +388,15 @@ function viewCategory(s) {
   }
   if (!s.winners.length) return title(s.cat) + note('Ninguém votou nessa.', 'Nobody voted on this one.');
   const w = s.winners;
-  return kicker(w.length > 1 ? 'Empate! O prêmio vai para…' : 'E o prêmio vai para…', w.length > 1 ? "It's a tie! The award goes to…" : 'And the award goes to…')
+  if (holding(s)) { // suspense: o vencedor aparece junto com o drop
+    if (suspenseKey !== s.cat.pt) { suspenseKey = s.cat.pt; if (!song) SFX.drum(Math.max(0, (dropLocal - performance.now()) / 1000 - 3.55)); }
+    return kicker(w.length > 1 ? 'Empate! O prêmio vai para…' : 'E o prêmio vai para…', w.length > 1 ? "It's a tie! The award goes to…" : 'And the award goes to…') + title(s.cat) + `<p class="dots">• • •</p>`;
+  }
+  if (revealKey !== s.cat.pt) { revealKey = s.cat.pt; if (!(song && soundOn())) SFX.win(); }
+  return `<div class="flashbang"></div>` + kicker(w.length > 1 ? 'Empate! O prêmio vai para…' : 'E o prêmio vai para…', w.length > 1 ? "It's a tie! The award goes to…" : 'And the award goes to…')
     + `<p class="title-en" style="font-style:normal;color:var(--text)">${esc(s.cat.pt)}${same(s.cat) ? '' : ` <span class="en">· ${esc(s.cat.en)}</span>`}</p>`
     + (w.some((o) => pic(o.pt, 'xl')) ? `<div class="winners">${w.map((o) => pic(o.pt, 'xl')).join('')}</div>` : '')
-    + `<p class="big">🏆 ${w.map((o) => esc(o.pt)).join(' & ')}</p>`
+    + `<p class="big onbeat">🏆 ${w.map((o) => esc(o.pt)).join(' & ')}</p>`
     + note(`${w[0].n} de ${s.totalVotes} votos · discurso de 30 segundos!`, `${w[0].n} of ${s.totalVotes} votes · 30-second speech!`);
 }
 
@@ -279,14 +459,57 @@ function viewRanking(s) {
     + `<div class="rank">${rows.map((x, i) => `<div class="rank-row"><span class="pos">${i + 1}º</span><span class="who">${pic(x.name, 's')}${esc(x.name)}</span><span class="val">${x.value}${x.suffix || ''}</span></div>`).join('') || '<p class="note muted">Sem dados ainda · No data yet</p>'}</div>`;
 }
 
+// Abertura: apresentação, elenco no ritmo da batida, contagem na pausa e o logo no drop.
+let introHit = null;
+function viewIntro(s) {
+  const t = introT();
+  const b = MUSIC.beat;
+  const H = T.hit;
+  const c0 = H - MUSIC.lead * b; // a batida entra
+  const c1 = H - 9 * b; // a batida para: 9 tempos de suspense
+  const cast = s.intro.cast;
+  const line = (pt, en, k) => `<h2 class="intro-line" data-k="${k}">${pt}</h2><p class="en intro-en">${en}</p>`;
+  if (t < c0 || !cast.length) {
+    if (t >= c1 && !cast.length) return `<h1 class="logo">JACK<br>AWARDS</h1>`;
+    const third = c0 / 3;
+    if (t < third) return line('Senhoras e senhores…', 'Ladies and gentlemen…', 1);
+    if (t < 2 * third) return line('Chegou a premiação mais injusta do ano', 'The most unfair award show of the year is here', 2);
+    return line('Com vocês, os indicados', 'Please welcome the nominees', 3);
+  }
+  if (t < c1) {
+    const per = Math.max(2, Math.min(8, Math.floor(78 / cast.length))); // tempos por pessoa
+    const i = Math.min(Math.floor((t - c0) / (per * b)), Math.floor(79 / per) - 1); // o último fica até a batida parar
+    const name = cast[i % cast.length];
+    return `<div class="cast ${i % 2 ? 'alt' : ''}" data-i="${i}">${face(name, (s.faces || {})[name] || [], turn + Math.floor(i / cast.length), '')}<p class="name">${esc(name)}</p></div>`;
+  }
+  if (t < H) {
+    const left = Math.ceil((H - t) / b - 1e-6); // tempos até o drop
+    if (left > 3) return line('Preparados?', 'Ready?', 4);
+    return `<p class="count" data-n="${left}">${left}</p>`;
+  }
+  if (introHit !== introRun) { introHit = introRun; if (!(song && soundOn())) SFX.win(); }
+  return `<div class="flashbang"></div><h1 class="logo">JACK<br>AWARDS</h1>`
+    + `<div class="mosaic">${cast.map((n, i) => `<span style="--i:${i}">${face(n, (s.faces || {})[n] || [], 'cover', '')}</span>`).join('')}</div>`
+    + note('Que comecem os jogos!', 'Let the games begin!');
+}
+// Deixa as fotos do elenco já baixadas, pra nenhuma aparecer atrasada na abertura.
+let preloaded = null;
+function preloadCast(s) {
+  if (preloaded === introRun) return;
+  preloaded = introRun;
+  for (const n of s.intro.cast) for (const k of ((s.faces || {})[n] || []).slice(0, 6)) { const im = new Image(); im.src = '/api/photo/' + k; }
+}
+
 function render() {
   if (!state) { paint(stageEl, `<h2 class="title">Conectando…</h2>`); return; }
   const s = state;
   // O servidor conta as perguntas (s.turn): pergunta nova = outra foto de cada pessoa. Na entrada, que fica parada, troca a cada 8 segundos.
   turn = (s.turn || 0) + (s.mode === 'lobby' ? Math.floor(Date.now() / 8000) : 0);
   cues(s);
+  score(s);
   let body = '';
-  if (s.mode === 'lobby') body = viewLobby(s);
+  if (s.mode === 'intro') { preloadCast(s); body = viewIntro(s); }
+  else if (s.mode === 'lobby') body = viewLobby(s);
   else if (s.mode === 'category') body = viewCategory(s);
   else if (s.mode === 'poll') body = viewPoll(s);
   else if (s.mode === 'surprise') body = viewSurprise(s);
@@ -294,22 +517,25 @@ function render() {
   else if (s.mode === 'mata') body = kicker('Mata-Mata', 'Face-Off') + `<h2 class="title">Quem você escolhe?</h2><p class="en title-en">Who do you pick?</p>` + note('Responda no celular. O ranking final aparece aqui.', 'Answer on your phone. The final ranking shows up here.') + note(`<strong class="gold">${s.mata.done} de ${s.mata.total}</strong> terminaram`, `${s.mata.done} of ${s.mata.total} finished`);
   else if (s.mode === 'text') body = `<h2 class="title">${esc(s.pt)}</h2>${s.en ? `<p class="en title-en">${esc(s.en)}</p>` : ''}${s.subPt ? note(esc(s.subPt), esc(s.subEn)) : ''}`;
 
-  const join = s.mode === 'lobby' ? '' : `<div class="joinbox"><img src="/api/qr/join.svg" alt="QR Code"><div><strong>Entre no jogo</strong> <span class="en">· Join</span><br>${esc(s.joinUrl.replace(/^https?:\/\//, ''))}</div></div>`;
+  const join = s.mode === 'lobby' || s.mode === 'intro' ? '' : `<div class="joinbox"><img src="/api/qr/join.svg" alt="QR Code"><div><strong>Entre no jogo</strong> <span class="en">· Join</span><br>${esc(s.joinUrl.replace(/^https?:\/\//, ''))}</div></div>`;
   const fl = s.flash ? `<div class="flash" role="status">${esc(s.flash.pt)}<span class="en">${esc(s.flash.en)}</span></div>` : '';
   // Três áreas separadas: um aviso novo não reinicia a animação do vencedor.
   paint(barEl, `<span class="brand">JACK AWARDS</span>${offline ? '<span class="tag live">sem conexão</span>' : ''}
       ${s.auto ? `<span class="tag">⚡ automático${s.autoLeft != null ? ` · fecha em ${s.autoLeft}s` : ''}</span>` : ''}
-      <button class="snd ${soundOn() ? '' : 'off'}" aria-pressed="${soundOn()}">${soundOn() ? '🔊 som ligado' : '🔇 clique aqui pra ligar o som'}</button>
+      <button class="snd ${soundOn() ? '' : 'off'}" data-do="sound" aria-pressed="${soundOn()}">${soundOn() ? '🔊 som ligado' : '🔇 clique aqui pra ligar o som'}</button>
+      <button class="snd" data-do="music" title="${esc(song ? songName + ' · clique pra trocar' : 'Escolha o arquivo da música do jogo')}">${song ? '🎵 música pronta' : songMsg ? '🎵 ' + songMsg : '🎵 escolher a música'}</button>
       <span class="stat">👥 <strong>${s.playerCount}</strong> · Cofre <span class="en">Pot</span> <strong>R$ ${s.pot}</strong>${s.bingo ? ' · 🎱 Bingo' : ''}</span>`);
   paint(stageEl, body);
   paint(overEl, join + fl);
 }
 
 async function refresh() {
-  try { state = await request('GET', '/api/state?role=tv'); offline = false; }
+  try { state = await request('GET', '/api/state?role=tv'); offline = false; clocks(state); }
   catch (e) { offline = true; }
   render();
 }
+// Na abertura e no suspense do vencedor a tela acompanha a música: redesenha várias vezes por segundo.
+setInterval(() => { if (state && (state.mode === 'intro' || holding(state) || (dropKey && revealKey !== dropKey))) render(); }, 16);
 render();
 refresh();
 setInterval(refresh, 900);

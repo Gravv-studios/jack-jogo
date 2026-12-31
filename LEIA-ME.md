@@ -96,3 +96,11 @@ Quando um texto entra sem a versão em inglês (categoria, enquete, texto do tel
 - Quando as categorias acabam, o telão mostra os "Mais Premiados da Noite".
 - Sons: no telão, clique em "ligar o som" uma vez (o navegador só deixa tocar depois de um clique). Toca na abertura da votação, a cada voto, no rufar de tambores, nos finalistas e no vencedor. Os sons são feitos na hora, não tem arquivo de áudio.
 - Lista de ganhadores: no painel, "Ganhadores" tem a lista pronta, com "Copiar lista" e "Mandar no WhatsApp" (abre o zap com o texto e você escolhe o grupo).
+
+## Música do jogo, abertura e drop
+
+- No telão, clique em "🎵 escolher a música" e escolha o arquivo (a cópia fica em `musica/`, que não vai pro GitHub). O arquivo fica guardado naquele navegador: não sobe pra internet e só precisa escolher uma vez por navegador.
+- Com a música carregada e o som ligado: a batida do começo toca de fundo na entrada e nas votações; quando a votação fecha ela some (ficam os tambores); e o vencedor aparece cravado no drop.
+- No painel, "🎬 Abertura com música" roda a apresentação de 1 minuto: textos de abertura, cada pessoa cadastrada aparecendo no ritmo da batida, contagem 3-2-1 na pausa e o logo no drop. Depois volta pra tela de entrada, ou segue pra primeira pergunta se o piloto automático estiver ligado.
+- Sem música carregada tudo funciona igual, com os sons de sempre.
+- Os tempos estão acertados pra esta música (150 batidas por minuto, drop aos 48 s). Com outro arquivo a música toca, mas a sincronia não bate; os números ficam em `MUSIC`, no `public/tv.html`.
