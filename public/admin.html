@@ -65,7 +65,7 @@ function viewPending(s) {
     const who = x.type === 'tribunal' ? `${esc(x.author)} processa ${esc(x.target)}` : x.target ? `alvo: ${esc(x.target)}` : 'autor escondido';
     if (x.status === 'pending') {
       h += `<div class="item stack"><p><span class="tag">${TYPE[x.type]}</span> <span class="muted small">${who}</span></p><p><strong>${esc(x.text)}</strong></p>
-        <div><label for="en_${x.id}">Tradução em inglês (opcional, pro telão)</label><input type="text" id="en_${x.id}" maxlength="220"></div>
+        <div><label for="en_${x.id}">Tradução em inglês pro telão (pode corrigir)</label><input type="text" id="en_${x.id}" maxlength="220" value="${esc(x.textEn || '')}"></div>
         <div class="row"><button class="btn sm primary" ${act('approve', { id: x.id })}>Aprovar</button>${btn('Barrar e devolver créditos', 'queueReject', { id: x.id })}</div></div>`;
     } else {
       h += `<div class="item stack"><p><span class="tag done">aprovado</span> <span class="tag">${TYPE[x.type]}</span> <span class="muted small">${who}</span></p><p><strong>${esc(x.text)}</strong>${x.textEn ? `<br><span class="muted small">${esc(x.textEn)}</span>` : ''}</p>
@@ -139,19 +139,19 @@ function viewGames(s) {
     <h4>Quem Disse Isso?</h4><p class="muted small">O autor precisa estar no jogo com o mesmo nome. Quem acerta pontua.</p>
     ${quotes}
     <div class="stack" style="margin-top:8px"><input type="text" id="qText" placeholder="A frase" maxlength="220" aria-label="Frase">
-      <input type="text" id="qEn" placeholder="Tradução em inglês (opcional)" maxlength="220" aria-label="Tradução">
+      <input type="text" id="qEn" placeholder="Em inglês (vazio = traduz sozinho)" maxlength="220" aria-label="Tradução">
       <input type="text" id="qAuthor" placeholder="Quem disse (nome igual ao do jogo)" maxlength="30" aria-label="Autor">
       <div class="row"><button class="btn sm" ${act('quoteAdd')}>Adicionar frase</button>${btn('Placar no telão', 'stage', { mode: 'ranking', kind: 'quiz' })}${btn('Premiar campeão (+3)', 'quizPay')}</div></div>
 
     <h4>Enquete livre</h4>
     <div class="stack"><input type="text" id="pPt" placeholder="Pergunta" maxlength="160" aria-label="Pergunta">
-      <input type="text" id="pEn" placeholder="Pergunta em inglês (opcional)" maxlength="200" aria-label="Pergunta em inglês">
+      <input type="text" id="pEn" placeholder="Em inglês (vazio = traduz sozinho)" maxlength="200" aria-label="Pergunta em inglês">
       <textarea id="pOpts" placeholder="Uma opção por linha: português | inglês&#10;Deixe vazio pra votar nos jogadores" aria-label="Opções"></textarea>
       <button class="btn sm primary" ${act('pollCustom')}>Lançar enquete</button></div>
 
     <h4>Texto no telão</h4>
     <div class="stack"><input type="text" id="tPt" placeholder="Texto grande" maxlength="140" aria-label="Texto">
-      <input type="text" id="tEn" placeholder="Em inglês (opcional)" maxlength="180" aria-label="Texto em inglês">
+      <input type="text" id="tEn" placeholder="Em inglês (vazio = traduz sozinho)" maxlength="180" aria-label="Texto em inglês">
       <button class="btn sm" ${act('text')}>Mostrar</button></div>
   </div></details>`;
 }
@@ -176,7 +176,7 @@ function viewConfig(s) {
   return `<details class="card" id="dConfig"><summary>⚙️ Configuração</summary><div class="in">
     <h4>Categorias</h4>${cats}
     <div class="stack" style="margin-top:12px"><input type="text" id="ncPt" placeholder="Nova categoria" maxlength="80" aria-label="Nova categoria">
-      <input type="text" id="ncEn" placeholder="Nome em inglês" maxlength="120" aria-label="Nome em inglês">
+      <input type="text" id="ncEn" placeholder="Nome em inglês (vazio = traduz sozinho)" maxlength="120" aria-label="Nome em inglês">
       <textarea id="ncOpts" placeholder="Opções próprias (ex.: Treta do Ano), uma por linha: português | inglês&#10;Deixe vazio pra votar nos jogadores" aria-label="Opções"></textarea>
       <button class="btn sm primary" ${act('catAdd')}>Adicionar categoria</button></div>
     <div class="stack" style="margin-top:12px"><label for="ncMany">Adicionar várias de uma vez</label>
@@ -204,6 +204,10 @@ function viewConfig(s) {
     <h4>Listas dos jogos</h4><p class="muted small">Uma por linha, no formato: português | inglês</p>
     ${[['eununca', 'Eu Nunca'], ['matamata', 'Mata-Mata'], ['bingo', 'Bingo do Rolê (mínimo 9)']].map(([k, n]) => `<div class="stack" style="margin-top:10px"><label for="ct_${k}">${n}</label>
       <textarea class="list" id="ct_${k}">${esc(lines(s.content[k]))}</textarea><button class="btn sm" ${act('saveContent', { kind: k })}>Salvar ${n.split(' (')[0]}</button></div>`).join('')}
+
+    <h4>Tradução automática</h4>
+    <p class="muted small">Quando o inglês fica vazio, o jogo traduz sozinho (serviço gratuito MyMemory, com limite diário). Quem joga em inglês tem o recado traduzido pro português. Você sempre pode corrigir a legenda à mão.</p>
+    <div class="row" style="margin-top:8px"><span class="tag ${st.autoTranslate !== false ? 'live' : ''}">${st.autoTranslate !== false ? 'ligada' : 'desligada'}</span>${btn(st.autoTranslate !== false ? 'Desligar' : 'Ligar', 'settings', { autoTranslate: st.autoTranslate === false })}</div>
 
     <h4>Senha do painel</h4>
     <div class="row"><input type="text" id="newPin" class="grow" style="width:auto" inputmode="numeric" placeholder="Nova senha (4 a 8 números)" maxlength="8" aria-label="Nova senha" autocomplete="off"><button class="btn sm" ${act('savePin')}>Trocar</button></div>

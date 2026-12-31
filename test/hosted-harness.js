@@ -1,4 +1,5 @@
 'use strict';
+process.env.JACK_TRANSLATE = process.env.JACK_TRANSLATE || 'off'; // testes não chamam o tradutor de verdade
 // Imita o Vercel no Mac: páginas de public/ com as regras do vercel.json, e /api/* reescrito para a função.
 // O banco é de mentira (memória). Serve só para os testes.
 process.env.JACK_STORE = 'memory';

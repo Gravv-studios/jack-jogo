@@ -1,4 +1,5 @@
 'use strict';
+process.env.JACK_TRANSLATE = process.env.JACK_TRANSLATE || 'off'; // testes não chamam o tradutor de verdade
 // Festa simulada: sobe o servidor numa pasta temporária e joga uma partida inteira por HTTP.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');

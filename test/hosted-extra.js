@@ -1,4 +1,5 @@
 'use strict';
+process.env.JACK_TRANSLATE = process.env.JACK_TRANSLATE || 'off'; // testes não chamam o tradutor de verdade
 // Testes só da versão hospedada: gente votando junto, conflito de gravação, banco REST e falta de configuração.
 const assert = require('node:assert/strict');
 const http = require('node:http');

@@ -69,3 +69,12 @@ O mesmo jogo roda no Vercel, sem depender do Mac. A partida fica guardada num ba
 ### Testes
 
 `npm test` roda a festa simulada no servidor do Mac, depois na versão do Vercel (com um banco de mentira) e os testes extras da versão hospedada.
+
+## Tradução automática
+
+Quando um texto entra sem a versão em inglês (categoria, enquete, texto do telão, frase, listas dos jogos, recados dos jogadores), o jogo traduz sozinho antes de guardar. Quem joga em inglês tem o recado traduzido pro português, e o original vira a legenda.
+
+- Usa o serviço gratuito MyMemory, sem cadastro. Os textos são enviados pra ele pela internet.
+- Tem limite diário (por volta de 5 mil caracteres). Se acabar ou o serviço cair, o texto entra só em português e o jogo segue.
+- Gíria costuma sair errada. Dá pra corrigir a legenda à mão no painel, inclusive na hora de aprovar um recado.
+- Pra desligar: painel, Configuração, "Tradução automática". Ou a variável `JACK_TRANSLATE=off`.
