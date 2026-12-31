@@ -88,3 +88,11 @@ Quando um texto entra sem a versão em inglês (categoria, enquete, texto do tel
 - Tem limite diário (por volta de 5 mil caracteres). Se acabar ou o serviço cair, o texto entra só em português e o jogo segue.
 - Gíria costuma sair errada. Dá pra corrigir a legenda à mão no painel, inclusive na hora de aprovar um recado.
 - Pra desligar: painel, Configuração, "Tradução automática". Ou a variável `JACK_TRANSLATE=off`.
+
+## Piloto automático, sons e lista de ganhadores
+
+- No painel, em "Agora no telão", o botão "Ligar piloto automático" faz a cerimônia andar sozinha: abre a próxima categoria, fecha quando todo mundo votou (ou quando acaba o tempo máximo, 60 s por padrão), mostra os finalistas, o vencedor e segue pra próxima. Dá pra pausar a qualquer momento e continuar apertando os botões na mão.
+- Enquanto um jogo estiver aberto (Correio, Tribunal, Paredão, Mata-Mata...), o piloto espera ele terminar.
+- Quando as categorias acabam, o telão mostra os "Mais Premiados da Noite".
+- Sons: no telão, clique em "ligar o som" uma vez (o navegador só deixa tocar depois de um clique). Toca na abertura da votação, a cada voto, no rufar de tambores, nos finalistas e no vencedor. Os sons são feitos na hora, não tem arquivo de áudio.
+- Lista de ganhadores: no painel, "Ganhadores" tem a lista pronta, com "Copiar lista" e "Mandar no WhatsApp" (abre o zap com o texto e você escolhe o grupo).

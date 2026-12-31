@@ -113,7 +113,8 @@ let seenInbox = localStorage.getItem('jack.seen') || '';
 let busy = false;
 let roster = []; // pessoas cadastradas, para a tela de entrada
 let claim = null; // pessoa que já entrou e está voltando: pede o código
-let turn = 0; // qual foto de cada um mostrar; muda a cada tela nova
+let turn = 0; // qual foto de cada um mostrar; muda a cada pergunta
+let buzzKey = null;
 const photosOf = (id) => { const x = state && state.players.find((y) => y.id === id); return x ? x.photos : null; };
 // Botão de opção: com rosto quando a opção é uma pessoa.
 const optFace = (o, cls) => { const ph = photosOf(o.id); return ph ? face(o.pt, ph, turn, cls) : ''; };
@@ -296,6 +297,9 @@ function render() {
   const s = state;
   // O servidor conta as perguntas (s.turn): cada pergunta nova mostra outra foto de cada pessoa. No Mata-Mata, cada dupla também troca.
   turn = (s.turn || 0) + (s.now.i || 0);
+  // Pergunta nova: o celular vibra (onde o aparelho deixa), pra ninguém perder a vez.
+  const buzz = `${s.now.type}|${s.now.catId || s.now.pollId || ''}`;
+  if (buzz !== buzzKey) { if (buzzKey !== null && ['vote', 'poll'].includes(s.now.type) && navigator.vibrate) navigator.vibrate(150); buzzKey = buzz; }
   const unread = s.inbox.length && s.inbox[0].id !== seenInbox;
   const tabs = [['now', '🎬', 'tabNow'], ['mischief', '😈', 'tabMischief'], ['games', '🎲', 'tabGames'], ['inbox', '🔔', 'tabInbox']];
   const body = tab === 'now' ? viewNow(s) : tab === 'mischief' ? viewMischief(s) : tab === 'games' ? viewGames(s) : viewInbox(s);

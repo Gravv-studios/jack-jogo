@@ -11,6 +11,11 @@
   #app { height: 100vh; display: grid; grid-template-rows: auto 1fr; }
   .bar { display: flex; align-items: center; gap: 2vw; padding: 1.6vh 2.5vw; border-bottom: 1px solid var(--line); }
   .bar .brand { font-family: var(--display); font-size: 3.2vh; letter-spacing: 0.14em; color: var(--gold); }
+  .bar .tag { font-size: 1.9vh; padding: 0.5vh 1.1vw; border-radius: 99px; background: #3a1518; color: #ffb3b3; white-space: nowrap; }
+  .bar .snd { font: inherit; font-size: 2vh; padding: 0.7vh 1.3vw; border-radius: 99px; border: 1px solid var(--line); background: none; color: var(--muted); cursor: pointer; white-space: nowrap; }
+  .bar .snd.off { border-color: var(--gold); color: var(--gold); animation: blink 1.2s ease-in-out infinite; }
+  @keyframes blink { 50% { opacity: 0.45; } }
+  @media (prefers-reduced-motion: reduce) { .bar .snd.off { animation: none; } }
   .bar .stat { margin-left: auto; font-size: 2.3vh; color: var(--muted); }
   .bar .stat strong { color: var(--gold); font-variant-numeric: tabular-nums; }
   .stage { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 3vh 5vw 13vh; min-height: 0; gap: 2.2vh; }
@@ -72,6 +77,97 @@ const stageEl = document.getElementById('stage');
 const overEl = document.getElementById('over');
 let state = null;
 let offline = false;
+
+// ------------------------------------------------------------ sons (feitos na hora, sem arquivo nenhum)
+// O navegador só deixa tocar depois de um clique na página: por isso o botão "ligar o som" na barra.
+let actx = null;
+let noiseBuf = null;
+const soundOn = () => !!actx && actx.state === 'running';
+function unlockSound() {
+  try {
+    if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state !== 'running') actx.resume().then(() => { SFX.open(); render(); });
+  } catch (e) { /* navegador sem som: o jogo segue mudo */ }
+}
+function tone(freq, at, dur, type, vol) {
+  if (!soundOn()) return;
+  const t = actx.currentTime + at;
+  const o = actx.createOscillator();
+  const g = actx.createGain();
+  o.type = type || 'triangle';
+  o.frequency.setValueAtTime(freq, t);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(vol || 0.2, t + 0.015);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g); g.connect(actx.destination);
+  o.start(t); o.stop(t + dur + 0.05);
+}
+function hit(at, dur, vol, freq) { // batida: um estalo de ruído filtrado (caixa, palmas)
+  if (!soundOn()) return;
+  if (!noiseBuf) {
+    noiseBuf = actx.createBuffer(1, actx.sampleRate, actx.sampleRate);
+    const d = noiseBuf.getChannelData(0);
+    for (let i = 0; i < d.length; i += 1) d[i] = Math.random() * 2 - 1;
+  }
+  const t = actx.currentTime + at;
+  const src = actx.createBufferSource();
+  const f = actx.createBiquadFilter();
+  const g = actx.createGain();
+  src.buffer = noiseBuf;
+  f.type = 'bandpass'; f.frequency.value = freq || 1800;
+  g.gain.setValueAtTime(vol || 0.3, t);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  src.connect(f); f.connect(g); g.connect(actx.destination);
+  src.start(t, Math.random() * 0.5, dur + 0.05);
+}
+const SFX = {
+  open() { [523, 659, 784].forEach((f, i) => tone(f, i * 0.12, 0.22, 'triangle', 0.22)); tone(1047, 0.36, 0.5, 'triangle', 0.25); }, // votação aberta
+  vote() { tone(1320, 0, 0.09, 'sine', 0.12); }, // entrou um voto
+  allIn() { tone(880, 0, 0.1, 'sine', 0.18); tone(1175, 0.1, 0.2, 'sine', 0.18); }, // todo mundo votou
+  drum() { // rufar de tambores, acelerando até a batida final
+    let t = 0;
+    for (let i = 0; i < 46; i += 1) { hit(t, 0.06, 0.12 + i * 0.006, 1500); t += Math.max(0.045, 0.12 - i * 0.002); }
+    hit(t + 0.02, 0.5, 0.5, 900);
+  },
+  top3() { [392, 494, 587].forEach((f, i) => { tone(f, i * 0.4, 0.35, 'sawtooth', 0.1); hit(i * 0.4, 0.08, 0.2, 2500); }); },
+  win() { // fanfarra e palmas
+    const at = [0, 0.15, 0.3, 0.45, 0.6, 0.8];
+    [523, 523, 523, 659, 784, 1047].forEach((f, i) => { const d = i === 5 ? 1.3 : 0.16; tone(f, at[i], d, 'square', 0.09); tone(f / 2, at[i], d, 'triangle', 0.14); });
+    [659, 784].forEach((f) => tone(f, 0.8, 1.3, 'triangle', 0.1));
+    for (let i = 0; i < 46; i += 1) hit(0.9 + Math.random() * 2.4, 0.05, 0.07, 2600 + Math.random() * 2400);
+  },
+  none() { tone(294, 0, 0.3, 'sawtooth', 0.1); tone(277, 0.3, 0.3, 'sawtooth', 0.1); tone(220, 0.6, 0.8, 'sawtooth', 0.1); }, // ninguém votou
+  result() { tone(660, 0, 0.15, 'triangle', 0.2); tone(880, 0.15, 0.35, 'triangle', 0.2); },
+  cash() { tone(988, 0, 0.08, 'square', 0.07); tone(1319, 0.09, 0.22, 'square', 0.07); }, // propina e outros avisos
+};
+// Decide o som pela mudança de tela. Na primeira leitura não toca nada (a página acabou de abrir).
+let cueKey = null;
+let votedSeen = 0;
+let flashSeen = 0;
+function cues(s) {
+  const key = [s.mode, s.step || '', s.cat ? s.cat.pt : '', s.poll ? `${s.poll.title.pt}|${s.poll.status}` : '', s.surprise ? s.surprise.step : '', s.ranking ? s.ranking.title.pt : ''].join('|');
+  const first = cueKey === null;
+  if (key !== cueKey) {
+    cueKey = key;
+    if (!first) {
+      if (s.mode === 'category') {
+        if (s.step === 'voting') SFX.open();
+        else if (s.step === 'closed') SFX.drum();
+        else if (s.step === 'top3') SFX.top3();
+        else if (s.winners && s.winners.length) SFX.win(); else SFX.none();
+      } else if (s.mode === 'poll' && s.poll) (s.poll.status === 'open' ? SFX.open : SFX.result)();
+      else if (s.mode === 'surprise' && s.surprise) (s.surprise.step === 'reveal' ? SFX.win : SFX.drum)();
+      else if (s.mode === 'ranking') SFX.win();
+      else if (s.mode === 'mata') SFX.open();
+    }
+  } else if (s.mode === 'category' && s.step === 'voting' && s.voted > votedSeen) (s.voted >= s.total ? SFX.allIn : SFX.vote)();
+  votedSeen = s.voted || 0;
+  const ft = s.flash ? s.flash.t || 1 : 0;
+  if (ft && ft !== flashSeen && !first) SFX.cash();
+  flashSeen = ft;
+}
+document.addEventListener('click', unlockSound);
+document.addEventListener('keydown', unlockSound);
 
 // Português em destaque, inglês embaixo. Se os dois forem iguais (nomes), mostra uma vez só.
 const same = (o) => !o.en || o.en === o.pt;
@@ -188,6 +284,7 @@ function render() {
   const s = state;
   // O servidor conta as perguntas (s.turn): pergunta nova = outra foto de cada pessoa. Na entrada, que fica parada, troca a cada 8 segundos.
   turn = (s.turn || 0) + (s.mode === 'lobby' ? Math.floor(Date.now() / 8000) : 0);
+  cues(s);
   let body = '';
   if (s.mode === 'lobby') body = viewLobby(s);
   else if (s.mode === 'category') body = viewCategory(s);
@@ -201,6 +298,8 @@ function render() {
   const fl = s.flash ? `<div class="flash" role="status">${esc(s.flash.pt)}<span class="en">${esc(s.flash.en)}</span></div>` : '';
   // Três áreas separadas: um aviso novo não reinicia a animação do vencedor.
   paint(barEl, `<span class="brand">JACK AWARDS</span>${offline ? '<span class="tag live">sem conexão</span>' : ''}
+      ${s.auto ? `<span class="tag">⚡ automático${s.autoLeft != null ? ` · fecha em ${s.autoLeft}s` : ''}</span>` : ''}
+      <button class="snd ${soundOn() ? '' : 'off'}" aria-pressed="${soundOn()}">${soundOn() ? '🔊 som ligado' : '🔇 clique aqui pra ligar o som'}</button>
       <span class="stat">👥 <strong>${s.playerCount}</strong> · Cofre <span class="en">Pot</span> <strong>R$ ${s.pot}</strong>${s.bingo ? ' · 🎱 Bingo' : ''}</span>`);
   paint(stageEl, body);
   paint(overEl, join + fl);

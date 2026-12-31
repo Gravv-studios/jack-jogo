@@ -6,7 +6,7 @@
   "scripts": {
     "start": "node server.js",
     "internet": "node server.js --internet",
-    "test": "node test/smoke.js && JACK_TARGET=hosted node test/smoke.js && node test/hosted-extra.js && node test/translate.js && node test/people.js && JACK_TARGET=hosted node test/people.js"
+    "test": "node test/smoke.js && JACK_TARGET=hosted node test/smoke.js && node test/hosted-extra.js && node test/translate.js && node test/people.js && JACK_TARGET=hosted node test/people.js && node test/auto.js && JACK_TARGET=hosted node test/auto.js"
   },
   "dependencies": {
     "qrcode": "^1.5.4"

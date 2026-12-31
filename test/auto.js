@@ -1,0 +1,102 @@
+'use strict';
+process.env.JACK_TRANSLATE = 'off';
+process.env.JACK_AUTO_SCALE = '0.02'; // 60 s viram 1,2 s
+// Piloto automático: a cerimônia anda sozinha, fecha quando todo mundo votou ou quando o tempo acaba,
+// termina no ranking dos premiados e monta a lista de ganhadores. Roda nos dois modos.
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+
+const HOSTED = process.env.JACK_TARGET === 'hosted';
+process.env.JACK_DATA = fs.mkdtempSync(path.join(os.tmpdir(), 'jack-auto-'));
+const harness = HOSTED ? require('./hosted-harness') : null;
+const { server: localServer, _state } = require('../server');
+const server = HOSTED ? harness.server : localServer;
+let base = '';
+let pin = '';
+const call = async (method, url, headers, body) => {
+  const res = await fetch(base + url, { method, headers: Object.assign({ 'Content-Type': 'application/json' }, headers), body: body ? JSON.stringify(body) : undefined });
+  return { status: res.status, data: await res.json().catch(() => ({})) };
+};
+const admin = async (action, args, expect) => { const r = await call('POST', '/api/admin', { 'x-pin': pin }, Object.assign({ action }, args)); assert.equal(r.status, expect || 200, `${action}: ${JSON.stringify(r.data)}`); return r.data; };
+const adminView = async () => (await call('GET', '/api/state?role=admin', { 'x-pin': pin })).data;
+const tv = async () => (await call('GET', '/api/state?role=tv', {})).data;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// Espera o telão chegar numa situação (o relógio do servidor é quem anda).
+const until = async (what, test, ms) => {
+  const end = Date.now() + (ms || 8000);
+  let last;
+  while (Date.now() < end) { last = await tv(); if (test(last)) return last; await sleep(80); }
+  assert.fail(`não chegou em: ${what} (ficou em ${last.mode}/${last.step || ''}/${last.cat ? last.cat.pt : ''})`);
+};
+
+(async () => {
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  base = `http://127.0.0.1:${server.address().port}`;
+  if (HOSTED) { pin = harness.pin; await call('GET', '/api/state?role=tv', {}); } else pin = _state().settings.pin;
+
+  await admin('playerAddMany', { text: 'Ana\nBeto\nCaio' });
+  let a = await adminView();
+  const tok = {};
+  for (const p of a.players) tok[p.name] = (await call('POST', '/api/join', {}, { playerId: p.id, lang: 'pt' })).data.token;
+  const pid = Object.fromEntries(a.players.map((p) => [p.name, p.id]));
+  // deixa só duas categorias, pra cerimônia caber no teste
+  const cats = a.categories.filter((c) => !c.surprise);
+  for (const c of cats.slice(2)) await admin('catDelete', { catId: c.id });
+  const [c1, c2] = cats;
+
+  assert.equal(a.auto.on, false);
+  assert.equal(a.winnersText, '');
+  await admin('settings', { autoSeconds: 60 });
+  await admin('autoStart');
+  assert.equal((await adminView()).auto.on, true);
+
+  // abre a primeira sozinho
+  let t = await until('primeira categoria em votação', (s) => s.mode === 'category' && s.step === 'voting' && s.cat.pt === c1.pt);
+  assert.equal(t.auto, true);
+  assert.ok(t.autoLeft >= 0 && t.autoLeft <= 2, `autoLeft ${t.autoLeft}`);
+
+  // dois votaram, falta um: continua aberta
+  const vote = (who, target) => call('POST', '/api/act', { 'x-token': tok[who] }, { action: 'vote', catId: c1.id, target: pid[target] });
+  assert.equal((await vote('Ana', 'Beto')).status, 200);
+  assert.equal((await vote('Beto', 'Caio')).status, 200);
+  await sleep(300);
+  assert.equal((await tv()).step, 'voting');
+  // o último votou: fecha, mostra e revela sem ninguém apertar nada
+  assert.equal((await vote('Caio', 'Beto')).status, 200);
+  t = await until('vencedor da primeira', (s) => s.mode === 'category' && s.step === 'winner' && s.cat.pt === c1.pt);
+  assert.deepEqual(t.winners.map((w) => w.pt), ['Beto']);
+
+  // segunda abre sozinha; ninguém vota e o tempo acaba: fecha, revela sem vencedor e encerra
+  await until('segunda categoria em votação', (s) => s.mode === 'category' && s.step === 'voting' && s.cat.pt === c2.pt);
+  t = await until('fim da cerimônia', (s) => s.mode === 'ranking', 12000);
+  assert.equal(t.ranking.title.pt, 'Mais Premiados da Noite');
+  assert.deepEqual(t.ranking.rows.map((r) => `${r.name}:${r.value}`), ['Beto:1']);
+  assert.equal(t.auto, false);
+
+  a = await adminView();
+  assert.equal(a.auto.on, false);
+  assert.equal(a.auto.done, true);
+  assert.ok(a.categories.filter((c) => !c.surprise).every((c) => c.status === 'revealed'));
+  assert.ok(a.winnersText.includes(`${c1.pt}: Beto`), a.winnersText);
+  assert.ok(!a.winnersText.includes(c2.pt), 'categoria sem vencedor não entra na lista');
+  assert.ok(a.winnersText.includes('Mais premiados: Beto (1)'));
+  // não tem mais o que rodar
+  await admin('autoStart', {}, 400);
+
+  // pausar: com o piloto desligado nada anda sozinho
+  await admin('catAdd', { pt: 'Categoria Extra', en: 'Extra' });
+  await admin('autoStart');
+  await until('categoria extra em votação', (s) => s.mode === 'category' && s.step === 'voting' && s.cat.pt === 'Categoria Extra');
+  await admin('autoStop');
+  await sleep(2000);
+  t = await tv();
+  assert.equal(t.step, 'voting');
+  assert.equal(t.auto, false);
+
+  server.close();
+  fs.rmSync(process.env.JACK_DATA, { recursive: true, force: true });
+  console.log(`OK: piloto automático passou (${HOSTED ? 'versão hospedada' : 'servidor do Mac'}).`);
+  process.exit(0);
+})().catch((e) => { console.error(e); process.exit(1); });
