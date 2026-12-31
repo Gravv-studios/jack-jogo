@@ -172,6 +172,22 @@ const jpeg = (seed, size) => { const b = Buffer.alloc(size || 600, seed); b[0] =
   assert.equal(new Set(ids).size, ids.length);
   assert.ok(!ids.slice(0, 5).includes(ids[5]) && ids[5] !== id.Wata);
 
+  // --- a foto troca a cada pergunta: o contador anda quando entra uma pergunta nova, e não a cada tela da mesma
+  a = await adminView();
+  const [c1, c2] = a.categories.filter((c) => !c.surprise && c.status === 'pending');
+  const t0 = (await tv()).turn;
+  await admin('catOpen', { catId: c1.id });
+  assert.equal((await tv()).turn, t0 + 1);
+  assert.equal((await call('GET', '/api/state', { 'x-token': novo.data.token })).data.turn, t0 + 1);
+  await admin('catClose', { catId: c1.id });
+  await admin('catReveal', { catId: c1.id });
+  await admin('stage', { mode: 'lobby' });
+  assert.equal((await tv()).turn, t0 + 1);
+  await admin('catOpen', { catId: c2.id });
+  assert.equal((await tv()).turn, t0 + 2);
+  // só quem tem destaque marcado fica com a mesma foto quando ganha
+  assert.deepEqual((await tv()).covers, ['Gordin']);
+
   server.close();
   fs.rmSync(process.env.JACK_DATA, { recursive: true, force: true });
   console.log(`OK: cadastro e fotos passaram (${HOSTED ? 'versão hospedada' : 'servidor do Mac'}).`);

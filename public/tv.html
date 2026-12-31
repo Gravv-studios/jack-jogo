@@ -81,8 +81,7 @@ const note = (pt, en) => `<p class="note">${pt}<span class="en">${en}</span></p>
 const names = (list) => list.map(esc).join(', ');
 // Rosto de uma pessoa pelo nome. Cada tela nova (e de tempos em tempos na entrada) mostra outra foto dela.
 let turn = 0;
-let screenKey = '';
-const pic = (name, cls, always) => { const ph = state && state.faces && state.faces[name]; return ph || always ? face(name, ph || [], cls === 'xl' ? 'cover' : turn, cls) : ''; }; // foto grande (quem ganhou) = a de destaque
+const pic = (name, cls, always) => { const ph = state && state.faces && state.faces[name]; return ph || always ? face(name, ph || [], cls === 'xl' && (state.covers || []).includes(name) ? 'cover' : turn, cls) : ''; }; // quem ganhou: a foto de destaque, se a pessoa tiver uma marcada; senão, segue o rodízio
 
 function progress(done, total, missing) {
   const wait = missing.length && missing.length <= 4
@@ -187,9 +186,8 @@ function viewRanking(s) {
 function render() {
   if (!state) { paint(stageEl, `<h2 class="title">Conectando…</h2>`); return; }
   const s = state;
-  // Tela nova = outra foto de cada pessoa. Na entrada, que fica parada, troca a cada 8 segundos.
-  const key = [s.mode, s.step, s.cat && s.cat.pt, s.poll && s.poll.title.pt, s.poll && s.poll.status, s.surprise && s.surprise.step, s.ranking && s.ranking.title.pt, s.mode === 'lobby' ? Math.floor(Date.now() / 8000) : ''].join('|');
-  if (key !== screenKey) { screenKey = key; turn += 1; }
+  // O servidor conta as perguntas (s.turn): pergunta nova = outra foto de cada pessoa. Na entrada, que fica parada, troca a cada 8 segundos.
+  turn = (s.turn || 0) + (s.mode === 'lobby' ? Math.floor(Date.now() / 8000) : 0);
   let body = '';
   if (s.mode === 'lobby') body = viewLobby(s);
   else if (s.mode === 'category') body = viewCategory(s);
