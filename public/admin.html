@@ -101,7 +101,7 @@ function viewLive(s) {
   const au = s.auto;
   const auto = au.on
     ? `<div class="item stack"><p><span class="tag live">⚡ PILOTO AUTOMÁTICO LIGADO</span></p>
-        <p class="muted small">${au.deck === 'likely' ? 'O Quem É Mais Provável' : 'A cerimônia'} anda sozinho: fecha quando todo mundo votar (ou em ${au.seconds}s), mostra o vencedor e abre a próxima. Pode jogar tranquilo.</p>
+        <p class="muted small">${au.deck === 'likely' ? 'O Quem É Mais Provável anda sozinho' : 'A cerimônia anda sozinha'}: fecha quando todo mundo votar (ou em ${au.seconds}s), mostra o vencedor e abre a próxima. Pode jogar tranquilo.</p>
         <div class="row">${btn('⏸ Pausar piloto automático', 'autoStop')}</div></div>`
     : `<div class="item stack">${au.done ? `<p><span class="tag done">${au.deck === 'likely' ? 'Quem É Mais Provável terminou' : 'Cerimônia terminou'}</span> A lista dos ganhadores está logo abaixo.</p>` : ''}${au.note ? `<p class="small" style="color:var(--bad, #ff8a8a)">O piloto automático parou: ${esc(au.note)}</p>` : ''}
         <div class="row" style="align-items:flex-end"><div><label for="autoSec">Tempo máximo pra votar (s)</label><input type="number" id="autoSec" value="${au.seconds}" min="15" max="600" style="width:110px"></div>
