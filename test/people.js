@@ -124,6 +124,15 @@ const jpeg = (seed, size) => { const b = Buffer.alloc(size || 600, seed); b[0] =
   const next = await up({ 'x-pin': pin }, { playerId: id.Gordin, data: jpeg(9) });
   assert.equal(next.data.key, `${id.Gordin}-9`);
 
+  // --- quem entrou digitando o nome pode ser cadastrado depois: continua no jogo e passa a ficar no cadastro
+  await admin('playerAddMany', { text: 'ze' });
+  await admin('playerAdd', { name: 'Zé' }, 400);
+  a = await adminView();
+  const zeRow = a.players.find((p) => p.name === 'Zé');
+  assert.ok(zeRow.registered && !zeRow.away);
+  assert.equal(a.players.length, 6);
+  assert.equal((await call('GET', '/api/state', { 'x-token': ze.data.token })).status, 200);
+
   // --- soltar cadastro: a pessoa sai e o nome volta a ficar livre
   await admin('playerRelease', { playerId: id.Lucas });
   assert.equal((await call('GET', '/api/state', { 'x-token': lucas.data.token })).status, 401);
@@ -137,7 +146,7 @@ const jpeg = (seed, size) => { const b = Buffer.alloc(size || 600, seed); b[0] =
   // --- zerar partida: cadastro e fotos ficam, quem entrou digitando sai, ninguém está "no jogo"
   await admin('resetGame', { confirm: 'ZERAR' });
   a = await adminView();
-  assert.deepEqual(a.players.map((p) => p.name), ['Lucas', 'Gordin', 'Birão', 'Gringo']);
+  assert.deepEqual(a.players.map((p) => p.name), ['Lucas', 'Gordin', 'Birão', 'Gringo', 'Zé']);
   assert.ok(a.players.every((p) => p.away && p.credits === a.settings.startCredits));
   assert.equal(a.players.find((p) => p.name === 'Gordin').photos.length, 8);
   assert.equal((await fetch(`${base}/api/photo/${id.Gordin}-1`)).status, 200);
@@ -147,7 +156,7 @@ const jpeg = (seed, size) => { const b = Buffer.alloc(size || 600, seed); b[0] =
   assert.equal(novo.status, 200);
   const ids = (await roster()).map((p) => p.id);
   assert.equal(new Set(ids).size, ids.length);
-  assert.ok(!ids.slice(0, 4).includes(ids[4]) && ids[4] !== id.Wata);
+  assert.ok(!ids.slice(0, 5).includes(ids[5]) && ids[5] !== id.Wata);
 
   server.close();
   fs.rmSync(process.env.JACK_DATA, { recursive: true, force: true });
