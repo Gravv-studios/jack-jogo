@@ -179,6 +179,9 @@ function viewConfig(s) {
       <input type="text" id="ncEn" placeholder="Nome em inglês" maxlength="120" aria-label="Nome em inglês">
       <textarea id="ncOpts" placeholder="Opções próprias (ex.: Treta do Ano), uma por linha: português | inglês&#10;Deixe vazio pra votar nos jogadores" aria-label="Opções"></textarea>
       <button class="btn sm primary" ${act('catAdd')}>Adicionar categoria</button></div>
+    <div class="stack" style="margin-top:12px"><label for="ncMany">Adicionar várias de uma vez</label>
+      <textarea class="list" id="ncMany" placeholder="Uma categoria por linha: português | inglês&#10;Todas votam nos jogadores. As que já existem são puladas."></textarea>
+      <button class="btn sm primary" ${act('catAddMany')}>Adicionar todas</button></div>
 
     <h4>Pix das compras de crédito</h4>
     <p class="muted small">Chave exatamente como cadastrada no banco: celular com +55 e DDD (ex.: +5511999998888), CPF só com números, e-mail em minúsculas ou chave aleatória. Teste escaneando o QR antes da festa: o app do banco mostra seu nome antes de confirmar.</p>
@@ -279,6 +282,7 @@ const ACTIONS = {
   catEdit(a) { run({ action: 'catEdit', catId: a.catId, pt: val('cPt_' + a.catId), en: val('cEn_' + a.catId) }, 'Categoria salva.'); },
   async catRedo(a) { if (await ask(`Zerar os votos de "${a.name}" e refazer a categoria?`, 'Zerar votos')) run({ action: 'catRedo', catId: a.catId }); },
   async catDelete(a) { if (await ask(`Excluir a categoria "${a.name}"?`, 'Excluir')) run({ action: 'catDelete', catId: a.catId }); },
+  async catAddMany() { if (await run({ action: 'catAddMany', text: document.getElementById('ncMany').value }, 'Categorias adicionadas.')) clear('ncMany'); },
   async catAdd() { if (await run({ action: 'catAdd', pt: val('ncPt'), en: val('ncEn'), options: val('ncOpts') }, 'Categoria adicionada.')) clear('ncPt', 'ncEn', 'ncOpts'); },
   savePix() { run({ action: 'settings', pix: { key: val('pixKey'), name: val('pixName'), city: val('pixCity') } }, 'Pix salvo.'); },
   saveNumbers() {

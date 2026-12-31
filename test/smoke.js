@@ -263,6 +263,17 @@ async function admin(action, args, expectFail) {
   assert.equal(fresh.settings.pix.key, '+5511999998888');
   assert.ok(fresh.categories.every((c) => c.status === 'pending' && !c.surprise));
 
+  // --- várias categorias de uma vez
+  const before = fresh.categories.length;
+  await admin('catAddMany', { text: 'Mais Calvo do Ano | Baldest of the Year\n\nmais burro do ano\nSem Tradução\nMAIS CALVO DO ANO' });
+  const many = (await adminView()).categories;
+  assert.equal(many.length, before + 2, 'pula linha vazia, repetida e a que já existia');
+  assert.equal(many[many.length - 2].en, 'Baldest of the Year');
+  assert.equal(many[many.length - 1].en, 'Sem Tradução');
+  await admin('catAddMany', { text: 'mais calvo do ano' }, true);
+  await admin('resetGame', { confirm: 'ZERAR' });
+  assert.equal((await adminView()).categories.length, before + 2, 'zerar partida mantém as categorias');
+
   server.close();
   fs.rmSync(process.env.JACK_DATA, { recursive: true, force: true });
   console.log('OK: festa simulada passou em todos os testes.');
