@@ -104,3 +104,10 @@ Quando um texto entra sem a versão em inglês (categoria, enquete, texto do tel
 - No painel, "🎬 Abertura com música" roda a apresentação de 1 minuto: textos de abertura, cada pessoa cadastrada aparecendo no ritmo da batida, contagem 3-2-1 na pausa e o logo no drop. Depois volta pra tela de entrada, ou segue pra primeira pergunta se o piloto automático estiver ligado.
 - Sem música carregada tudo funciona igual, com os sons de sempre.
 - Os tempos estão acertados pra esta música (150 batidas por minuto, drop aos 48 s). Com outro arquivo a música toca, mas a sincronia não bate; os números ficam em `MUSIC`, no `public/tv.html`.
+
+## Quem É Mais Provável, voto travado e fotos grandes
+
+- Toda pergunta que começa com "Quem é mais provável" pertence ao jogo Quem É Mais Provável: aparece numa seção própria do painel, tem piloto automático próprio, não conta prêmio e não entra no Bolão. Na lista de ganhadores ela sai num bloco separado.
+- Pra adicionar perguntas, use a caixa da seção: uma por linha, e pode escrever só o final ("de dormir no rolê").
+- Voto: a pessoa toca em quem escolhe, confirma e pronto. Depois de confirmado não dá pra trocar.
+- No celular as pessoas aparecem em quadrados grandes com a foto inteira; no telão, finalistas e vencedor também aparecem com a foto quadrada, sem corte redondo.

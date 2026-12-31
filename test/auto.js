@@ -122,6 +122,38 @@ const until = async (what, test, ms) => {
   assert.equal(a.present, 3);
   assert.equal((await tv()).mode, 'lobby');
 
+  // Quem É Mais Provável: jogo separado da premiação, com piloto automático próprio
+  await admin('likelyAdd', { text: 'de dormir no rolê\nQuem é mais provável de perder o celular? | Most likely to lose their phone?' });
+  a = await adminView();
+  const lk = a.categories.filter((c) => c.likely);
+  assert.deepEqual(lk.map((c) => c.pt), ['Quem é mais provável de dormir no rolê?', 'Quem é mais provável de perder o celular?']);
+  const mine = (await call('GET', '/api/state', { 'x-token': tok.Ana })).data;
+  assert.ok(Array.isArray(mine.cats) && !JSON.stringify(mine.cats).includes('mais provável'), 'pergunta do jogo apareceu no Bolão');
+  await admin('autoStart', { deck: 'likely' });
+  t = await until('primeira do mais provável', (s) => s.mode === 'category' && s.step === 'voting' && s.likely === true);
+  assert.equal(t.cat.pt, lk[0].pt);
+  const pick = (who, target) => call('POST', '/api/act', { 'x-token': tok[who] }, { action: 'vote', catId: lk[0].id, target: pid[target] });
+  // voto travado: confirmou, não troca
+  assert.equal((await pick('Ana', 'Beto')).status, 200);
+  const again = await pick('Ana', 'Caio');
+  assert.equal(again.status, 400, JSON.stringify(again.data));
+  assert.equal((await pick('Beto', 'Ana')).status, 200);
+  assert.equal((await pick('Caio', 'Beto')).status, 200);
+  t = await until('o mais provável', (s) => s.mode === 'category' && s.step === 'winner' && s.cat.pt === lk[0].pt);
+  assert.deepEqual(t.winners.map((w) => w.pt), ['Beto']); // o voto trocado da Ana não valeu
+  t = await until('fim do mais provável', (s) => s.mode === 'ranking', 12000);
+  assert.equal(t.ranking.title.pt, 'Os Mais Prováveis da Noite');
+  assert.deepEqual(t.ranking.rows.map((r) => `${r.name}:${r.value}`), ['Beto:1']);
+  a = await adminView();
+  assert.ok(a.winnersText.includes('*QUEM É MAIS PROVÁVEL*') && a.winnersText.includes('🎯 Quem é mais provável de dormir no rolê? Beto'), a.winnersText);
+  assert.ok(!a.winnersText.includes('GANHADORES'), 'a premiação não teve vencedor nesta rodada');
+  assert.ok(a.categories.filter((c) => !c.likely).every((c) => c.status === 'pending'), 'o jogo mexeu na premiação');
+  assert.deepEqual((await call('GET', '/api/state?role=tv', {})).data.ranking.rows.length, 1);
+  await admin('stage', { mode: 'ranking', kind: 'awards' });
+  assert.equal((await tv()).ranking.rows.length, 0); // não conta como prêmio
+  await admin('catRedoAll', { deck: 'likely' });
+  assert.ok((await adminView()).categories.every((c) => c.status === 'pending'));
+
   server.close();
   fs.rmSync(process.env.JACK_DATA, { recursive: true, force: true });
   console.log(`OK: piloto automático passou (${HOSTED ? 'versão hospedada' : 'servidor do Mac'}).`);

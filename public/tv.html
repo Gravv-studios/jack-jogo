@@ -56,8 +56,8 @@
   .verdict { font-family: var(--display); font-size: min(13vh, 9vw); line-height: 1; }
   .verdict.bad { color: var(--danger); } .verdict.good { color: var(--ok); }
   .face.s { width: 4.4vh; height: 4.4vh; font-size: 1.8vh; margin-right: 0.8vh; }
-  .face.m { width: 14vh; height: 14vh; font-size: 5vh; border: 0.4vh solid var(--gold-deep); }
-  .face.xl { width: 30vh; height: 30vh; font-size: 11vh; border: 0.6vh solid var(--gold); box-shadow: 0 0 8vh rgba(232, 193, 90, 0.35); animation: pop 0.7s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
+  .face.m { width: 24vh; height: 24vh; font-size: 8vh; border: 0.4vh solid var(--gold-deep); border-radius: 2.4vh; }
+  .face.xl { width: 36vh; height: 36vh; font-size: 12vh; border-radius: 3vh; border: 0.6vh solid var(--gold); box-shadow: 0 0 8vh rgba(232, 193, 90, 0.35); animation: pop 0.7s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
   .chip { display: inline-flex; align-items: center; }
   .chip.away { opacity: 0.45; }
   .finalist { display: flex; flex-direction: column; align-items: center; gap: 1.6vh; }
@@ -67,12 +67,12 @@
   .intro-line { font-family: var(--display); font-size: min(8.5vh, 5.6vw); line-height: 1.1; max-width: 86vw; text-wrap: balance; animation: fadeup 1.1s ease both; }
   .intro-en { font-size: min(3.8vh, 2.7vw); animation: fadeup 1.1s 0.35s ease both; }
   .cast { display: flex; flex-direction: column; align-items: center; gap: 2.4vh; }
-  .cast .face { width: 46vh; height: 46vh; font-size: 15vh; border: 0.7vh solid var(--gold); box-shadow: 0 0 9vh rgba(232, 193, 90, 0.5); animation: castin 0.3s cubic-bezier(0.2, 1.5, 0.4, 1) both; }
+  .cast .face { width: 50vh; height: 50vh; font-size: 16vh; border-radius: 3.4vh; border: 0.7vh solid var(--gold); box-shadow: 0 0 9vh rgba(232, 193, 90, 0.5); animation: castin 0.3s cubic-bezier(0.2, 1.5, 0.4, 1) both; }
   .cast.alt .face { animation-name: castin2; }
   .cast .name { font-family: var(--display); font-size: min(13vh, 9vw); line-height: 1; color: var(--gold); text-shadow: 0 0 6vh rgba(232, 193, 90, 0.45); animation: fadeup 0.3s 0.06s ease both; }
   .logo { font-family: var(--display); font-size: min(27vh, 15vw); line-height: 0.95; letter-spacing: 0.04em; color: var(--gold); text-shadow: 0 0 9vh rgba(232, 193, 90, 0.65); animation: slam 0.45s cubic-bezier(0.2, 1.6, 0.4, 1) both, beat 0.4s 0.45s ease-out infinite; }
   .mosaic { display: flex; flex-wrap: wrap; justify-content: center; gap: 1.4vh; max-width: 92vw; }
-  .mosaic .face { width: 11vh; height: 11vh; font-size: 3.6vh; border: 0.3vh solid var(--gold-deep); animation: pop 0.5s both; animation-delay: calc(var(--i) * 70ms); }
+  .mosaic .face { width: 12vh; height: 12vh; font-size: 3.8vh; border-radius: 1.6vh; border: 0.3vh solid var(--gold-deep); animation: pop 0.5s both; animation-delay: calc(var(--i) * 70ms); }
   .dots { font-family: var(--display); font-size: 20vh; line-height: 1; color: var(--gold); animation: beat 0.4s ease-out infinite; }
   .count { font-family: var(--display); font-size: 44vh; line-height: 1; color: var(--gold); animation: slam 0.3s ease-out both; }
   .flashbang { position: fixed; inset: 0; z-index: 5; background: #fff3c4; pointer-events: none; animation: flashbang 0.9s ease-out both; }
@@ -182,7 +182,7 @@ function cues(s) {
         else if (!s.winners || !s.winners.length) SFX.none(); // com vencedor, o som sai na hora marcada (reveal)
       } else if (s.mode === 'poll' && s.poll) (s.poll.status === 'open' ? SFX.open : SFX.result)();
       else if (s.mode === 'surprise' && s.surprise) (s.surprise.step === 'reveal' ? SFX.win : SFX.drum)();
-      else if (s.mode === 'ranking') { if (!(song && s.rankKind === 'awards')) SFX.win(); }
+      else if (s.mode === 'ranking') { if (!(song && ['awards', 'likely'].includes(s.rankKind))) SFX.win(); }
       else if (s.mode === 'mata') SFX.open();
     }
   } else if (s.mode === 'category' && s.step === 'voting' && s.voted > votedSeen) (s.voted >= s.total ? SFX.allIn : SFX.vote)();
@@ -305,7 +305,7 @@ function score(s) {
   if (s.mode === 'intro') key = 'intro';
   else if (cat && s.step === 'winner' && s.winners && s.winners.length) key = 'drop|' + s.cat.pt;
   else if (cat && (s.step === 'closed' || s.step === 'top3')) key = 'none';
-  else if (s.mode === 'ranking' && s.rankKind === 'awards') key = 'final';
+  else if (s.mode === 'ranking' && ['awards', 'likely'].includes(s.rankKind)) key = 'final';
   const vol = s.mode === 'lobby' ? 0.5 : cat && s.step === 'voting' ? 0.26 : 0.32;
   if (key === sceneKey) {
     if (key === 'bed' && playing && playing.vol !== vol) { playing.vol = vol; playing.gain.gain.setTargetAtTime(vol, actx.currentTime, 0.4); }
@@ -380,24 +380,28 @@ function viewLobby(s) {
 }
 
 function viewCategory(s) {
-  if (s.step === 'voting') return kicker('Votação aberta', 'Voting open') + title(s.cat) + progress(s.voted, s.total, s.missing) + note('Vote no celular. Propina liberada 💸', 'Vote on your phone. Bribes allowed 💸');
+  const lk = s.likely;
+  if (s.step === 'voting') return kicker(lk ? '🎯 Quem é mais provável · votação aberta' : 'Votação aberta', lk ? 'Most likely to · voting open' : 'Voting open') + title(s.cat) + progress(s.voted, s.total, s.missing) + note('Vote no celular. Propina liberada 💸', 'Vote on your phone. Bribes allowed 💸');
   if (s.step === 'closed') return kicker('Votação encerrada', 'Voting closed') + title(s.cat) + `<p class="huge" style="font-size:14vh">🥁</p>`;
   if (s.step === 'top3') {
-    return kicker('Os finalistas', 'The finalists') + title(s.cat)
+    return kicker(lk ? 'Os mais votados' : 'Os finalistas', lk ? 'Top voted' : 'The finalists') + title(s.cat)
       + `<div class="finalists">${s.top3.map((o) => `<div class="finalist">${pic(o.pt, 'm')}${esc(o.pt)}</div>`).join('') || '<div class="finalist">—</div>'}</div>`;
   }
   if (!s.winners.length) return title(s.cat) + note('Ninguém votou nessa.', 'Nobody voted on this one.');
   const w = s.winners;
+  const lead = lk
+    ? kicker(w.length > 1 ? 'Empate! Os mais prováveis são…' : 'E o mais provável é…', w.length > 1 ? "It's a tie! The most likely are…" : 'And the most likely is…')
+    : kicker(w.length > 1 ? 'Empate! O prêmio vai para…' : 'E o prêmio vai para…', w.length > 1 ? "It's a tie! The award goes to…" : 'And the award goes to…');
   if (holding(s)) { // suspense: o vencedor aparece junto com o drop
     if (suspenseKey !== s.cat.pt) { suspenseKey = s.cat.pt; if (!song) SFX.drum(Math.max(0, (dropLocal - performance.now()) / 1000 - 3.55)); }
-    return kicker(w.length > 1 ? 'Empate! O prêmio vai para…' : 'E o prêmio vai para…', w.length > 1 ? "It's a tie! The award goes to…" : 'And the award goes to…') + title(s.cat) + `<p class="dots">• • •</p>`;
+    return lead + title(s.cat) + `<p class="dots">• • •</p>`;
   }
   if (revealKey !== s.cat.pt) { revealKey = s.cat.pt; if (!(song && soundOn())) SFX.win(); }
-  return `<div class="flashbang"></div>` + kicker(w.length > 1 ? 'Empate! O prêmio vai para…' : 'E o prêmio vai para…', w.length > 1 ? "It's a tie! The award goes to…" : 'And the award goes to…')
+  return `<div class="flashbang"></div>` + lead
     + `<p class="title-en" style="font-style:normal;color:var(--text)">${esc(s.cat.pt)}${same(s.cat) ? '' : ` <span class="en">· ${esc(s.cat.en)}</span>`}</p>`
     + (w.some((o) => pic(o.pt, 'xl')) ? `<div class="winners">${w.map((o) => pic(o.pt, 'xl')).join('')}</div>` : '')
-    + `<p class="big onbeat">🏆 ${w.map((o) => esc(o.pt)).join(' & ')}</p>`
-    + note(`${w[0].n} de ${s.totalVotes} votos · discurso de 30 segundos!`, `${w[0].n} of ${s.totalVotes} votes · 30-second speech!`);
+    + `<p class="big onbeat">${lk ? '🎯' : '🏆'} ${w.map((o) => esc(o.pt)).join(' & ')}</p>`
+    + (lk ? note(`${w[0].n} de ${s.totalVotes} votos`, `${w[0].n} of ${s.totalVotes} votes`) : note(`${w[0].n} de ${s.totalVotes} votos · discurso de 30 segundos!`, `${w[0].n} of ${s.totalVotes} votes · 30-second speech!`));
 }
 
 function viewPoll(s) {

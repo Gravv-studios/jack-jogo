@@ -101,11 +101,12 @@ function viewLive(s) {
   const au = s.auto;
   const auto = au.on
     ? `<div class="item stack"><p><span class="tag live">⚡ PILOTO AUTOMÁTICO LIGADO</span></p>
-        <p class="muted small">A cerimônia anda sozinha: fecha quando todo mundo votar (ou em ${au.seconds}s), mostra o vencedor e abre a próxima. Pode jogar tranquilo.</p>
+        <p class="muted small">${au.deck === 'likely' ? 'O Quem É Mais Provável' : 'A cerimônia'} anda sozinho: fecha quando todo mundo votar (ou em ${au.seconds}s), mostra o vencedor e abre a próxima. Pode jogar tranquilo.</p>
         <div class="row">${btn('⏸ Pausar piloto automático', 'autoStop')}</div></div>`
-    : `<div class="item stack">${au.done ? '<p><span class="tag done">Cerimônia terminou</span> A lista dos ganhadores está logo abaixo.</p>' : ''}${au.note ? `<p class="small" style="color:var(--bad, #ff8a8a)">O piloto automático parou: ${esc(au.note)}</p>` : ''}
+    : `<div class="item stack">${au.done ? `<p><span class="tag done">${au.deck === 'likely' ? 'Quem É Mais Provável terminou' : 'Cerimônia terminou'}</span> A lista dos ganhadores está logo abaixo.</p>` : ''}${au.note ? `<p class="small" style="color:var(--bad, #ff8a8a)">O piloto automático parou: ${esc(au.note)}</p>` : ''}
         <div class="row" style="align-items:flex-end"><div><label for="autoSec">Tempo máximo pra votar (s)</label><input type="number" id="autoSec" value="${au.seconds}" min="15" max="600" style="width:110px"></div>
-        <button class="btn sm primary" ${act('autoStart')}>▶️ Ligar piloto automático</button></div>
+        <button class="btn sm primary" ${act('autoStart')}>▶️ Piloto automático: premiação</button>
+        <button class="btn sm primary" ${act('autoStart', { deck: 'likely' })}>▶️ Piloto automático: Quem É Mais Provável</button></div>
         <p class="muted small">Ligado, o jogo passa de uma pergunta pra outra sozinho e você joga junto.</p></div>`;
   return `<section class="card stack"><h3>🎬 Agora no telão</h3>${auto}${h}
     <div class="row">${btn('🎬 Abertura com música', 'introStart', {})}${btn('Tela de entrada', 'stage', { mode: 'lobby' })}${btn('Ranking de créditos', 'stage', { mode: 'ranking', kind: 'credits' })}${btn('Corrupto do Ano', 'stage', { mode: 'ranking', kind: 'corrupto' })}</div></section>`;
@@ -123,8 +124,9 @@ function viewWinners(s) {
   return `<details class="card" id="dWin" ${s.auto.done ? 'open' : ''}><summary>📋 Ganhadores (${n})</summary><div class="in">${body}</div></details>`;
 }
 
-function viewCeremony(s) {
-  const rows = s.categories.map((c) => {
+// Uma linha por pergunta, com o botão do passo seguinte. Serve pra premiação e pro Quem É Mais Provável.
+function catRows(list) {
+  return list.map((c) => {
     let b = '';
     if (c.status === 'pending') b = btn('Abrir votação', 'catOpen', { catId: c.id }, 'primary');
     if (c.status === 'voting') b = btn('Fechar votação', 'catClose', { catId: c.id }, 'primary');
@@ -133,8 +135,25 @@ function viewCeremony(s) {
     return `<div class="item"><div class="row"><div class="grow"><strong>${esc(c.pt)}</strong>${c.surprise ? ' <span class="tag">surpresa</span>' : ''}${c.custom ? ' <span class="tag">opções próprias</span>' : ''}<br>
       <span class="tag ${STATUS[c.status][1]}">${STATUS[c.status][0]}</span> ${c.status === 'voting' ? `<span class="muted small num">${c.voted}/${c.total}</span>` : ''}</div>${b}</div></div>`;
   }).join('');
+}
+function viewLikely(s) {
+  const list = s.categories.filter((c) => c.likely);
+  const done = list.filter((c) => c.status === 'revealed').length;
+  return `<details class="card" id="dLik" open><summary>🎯 Quem É Mais Provável (${done}/${list.length})</summary><div class="in">
+    <p class="muted small">Todo mundo vota em quem é o mais provável; o mais votado aparece no telão. Não conta prêmio nem entra no Bolão.</p>
+    <div class="row" style="margin:8px 0 10px"><button class="btn sm primary" ${act('autoStart', { deck: 'likely' })}>▶️ Jogar no piloto automático</button>
+      <button class="btn sm" ${act('catRedoAll', { deck: 'likely' })}>↺ Recomeçar</button>${btn('Mais prováveis no telão', 'stage', { mode: 'ranking', kind: 'likely' })}</div>
+    ${catRows(list) || '<p class="muted">Nenhuma pergunta ainda.</p>'}
+    <div class="stack" style="margin-top:12px"><label for="lkMany">Novas perguntas, uma por linha</label>
+      <textarea id="lkMany" rows="3" placeholder="de dormir no rolê&#10;de perder o celular"></textarea>
+      <p class="muted small" style="margin:0">Pode escrever só o final: o "Quem é mais provável" entra sozinho. Pra editar ou excluir, use Configuração → Categorias.</p>
+      <button class="btn sm primary" ${act('likelyAdd')}>Adicionar perguntas</button></div>
+  </div></details>`;
+}
+function viewCeremony(s) {
+  const rows = catRows(s.categories.filter((c) => !c.likely));
   const bo = s.bolao;
-  return `<details class="card" id="dCer" open><summary>🏆 Cerimônia</summary><div class="in">
+  return `<details class="card" id="dCer" open><summary>🏆 Cerimônia (${s.categories.filter((c) => !c.likely && !c.surprise && c.status === 'revealed').length}/${s.categories.filter((c) => !c.likely && !c.surprise).length})</summary><div class="in">
     <div class="row" style="margin-bottom:10px"><button class="btn sm" ${act('catRedoAll')}>↺ Recomeçar todas as perguntas</button></div>${rows}
     <h4>Bolão</h4>
     <p class="muted small">Apostas ${bo.status === 'open' ? 'abertas' : 'fechadas'} · ${bo.picked} de ${s.present} já apostaram. Abrir a primeira categoria fecha as apostas sozinho.</p>
@@ -256,7 +275,7 @@ function render() {
     <div class="stack">
       <div class="row"><a class="btn sm primary" href="/tv" target="_blank" rel="noopener">📺 Abrir telão em outra guia</a><a class="btn sm" href="/" target="_blank" rel="noopener">📱 Abrir tela do jogador</a></div>
       <p class="muted small">Celulares entram em <strong>${esc(s.joinUrl.replace(/^https?:\/\//, ''))}</strong>. O telão é a guia que vai pra TV; este painel fica só com você.</p>
-      ${viewPending(s)}${viewLive(s)}${viewWinners(s)}${viewCeremony(s)}${viewGames(s)}${viewPlayers(s)}${viewConfig(s)}
+      ${viewPending(s)}${viewLive(s)}${viewWinners(s)}${viewCeremony(s)}${viewLikely(s)}${viewGames(s)}${viewPlayers(s)}${viewConfig(s)}
     </div>`);
 }
 
@@ -332,15 +351,16 @@ const ACTIONS = {
   async release(a) { if (await ask(`Soltar o cadastro de ${a.name}? Quem entrou com esse nome sai do jogo, e a pessoa certa pode entrar tocando no nome.`, 'Soltar')) run({ action: 'playerRelease', playerId: a.playerId }); },
   async removePlayer(a) { if (await ask(`Tirar ${a.name} do jogo? Os créditos dele(a) somem.`, 'Tirar')) run({ action: 'playerRemove', playerId: a.playerId }); },
   catEdit(a) { run({ action: 'catEdit', catId: a.catId, pt: val('cPt_' + a.catId), en: val('cEn_' + a.catId) }, 'Categoria salva.'); },
-  async catRedoAll() { if (await ask('Recomeçar todas as perguntas? Os votos e os vencedores de agora são apagados. Pessoas, fotos e créditos ficam.', 'Recomeçar')) run({ action: 'catRedoAll' }, 'Perguntas recomeçadas.'); },
+  async catRedoAll(a) { if (await ask(`Recomeçar ${a && a.deck === 'likely' ? 'o Quem É Mais Provável' : 'todas as perguntas da premiação'}? Os votos e os vencedores de agora são apagados. Pessoas, fotos e créditos ficam.`, 'Recomeçar')) run({ action: 'catRedoAll', deck: a && a.deck }, 'Perguntas recomeçadas.'); },
+  async likelyAdd() { if (await run({ action: 'likelyAdd', text: document.getElementById('lkMany').value }, 'Perguntas adicionadas.')) clear('lkMany'); },
   async catRedo(a) { if (await ask(`Zerar os votos de "${a.name}" e refazer a categoria?`, 'Zerar votos')) run({ action: 'catRedo', catId: a.catId }); },
   async catDelete(a) { if (await ask(`Excluir a categoria "${a.name}"?`, 'Excluir')) run({ action: 'catDelete', catId: a.catId }); },
   async catAddMany() { if (await run({ action: 'catAddMany', text: document.getElementById('ncMany').value }, 'Categorias adicionadas.')) clear('ncMany'); },
   async catAdd() { if (await run({ action: 'catAdd', pt: val('ncPt'), en: val('ncEn'), options: val('ncOpts') }, 'Categoria adicionada.')) clear('ncPt', 'ncEn', 'ncOpts'); },
-  async autoStart() {
+  async autoStart(a) {
     const secs = val('autoSec');
     if (secs && !(await run({ action: 'settings', autoSeconds: secs }))) return;
-    run({ action: 'autoStart' }, 'Piloto automático ligado.');
+    run({ action: 'autoStart', deck: a && a.deck }, 'Piloto automático ligado.');
   },
   async copyWinners() {
     const text = (state && state.winnersText) || '';

@@ -23,6 +23,22 @@
   .alert.gold { background: #2c2512; border-color: var(--gold-deep); }
   .hero { text-align: center; padding: 22px 16px; }
   .hero h2 { font-size: 1.7rem; line-height: 1.15; }
+  /* quadrados com a foto inteira */
+  .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .tiles.three { grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .tile { position: relative; display: block; width: 100%; aspect-ratio: 1; padding: 0; border-radius: 16px; overflow: hidden; border: 2px solid var(--line); background: var(--surface-2); color: #fff; font: inherit; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+  .tile img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+  .tile .ini { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 3rem; font-weight: 800; background: hsl(var(--h, 260) 35% 28%); }
+  .tile .nm { position: absolute; left: 0; right: 0; bottom: 0; padding: 24px 6px 8px; background: linear-gradient(transparent, rgba(0, 0, 0, 0.9)); font-weight: 700; font-size: 1.05rem; line-height: 1.15; text-align: center; }
+  .tile .nm small { display: block; font-weight: 500; font-size: 0.72rem; opacity: 0.85; }
+  .tiles.three .tile .nm { font-size: 0.9rem; padding-top: 18px; }
+  .tiles.three .tile .ini { font-size: 2.2rem; }
+  .tile:active { transform: scale(0.98); }
+  .tile.on { border-color: var(--gold); box-shadow: 0 0 0 3px rgba(232, 193, 90, 0.35); }
+  .tile.on .nm { color: var(--gold); }
+  .tile.off { opacity: 0.4; }
+  .tile:disabled { cursor: default; }
+  .tile.big { max-width: 240px; margin: 0 auto; cursor: default; }
   .opts { display: grid; gap: 8px; }
   .opts.two { grid-template-columns: 1fr 1fr; }
   .opts .btn { min-height: 54px; font-size: 1.05rem; }
@@ -51,7 +67,7 @@ const T = {
     waitLobby: 'Aguardando o apresentador começar', waitLobbySub: 'Enquanto isso, faça suas apostas no Bolão, na aba Jogos.',
     waitTv: 'Olhe o telão 👀', waitTvSub: 'A próxima votação aparece aqui sozinha.',
     mataDone: 'Você terminou o Mata-Mata', mataDoneSub: 'Aguarde o ranking no telão.',
-    voteFor: 'Vote', voteSaved: 'Voto registrado. Dá pra trocar até a votação fechar.', silenced: 'Você foi eliminado no Paredão e não vota nesta categoria.',
+    voteFor: 'Vote', voteSaved: 'Voto confirmado. Não dá pra trocar.', voteHint: 'Toque em quem você escolhe.', voteAsk: 'Votar em {0}?', voteAskSub: 'Depois de confirmar não dá pra trocar.', voteYes: 'Confirmar voto', silenced: 'Você foi eliminado no Paredão e não vota nesta categoria.',
     bribe: 'Propina', bribeSub: 'Compre um voto extra nesta categoria ({0} de {1} usados).', bribeBtn: 'Comprar voto extra', bribeFirst: 'Vote primeiro pra liberar a propina.',
     excluded: 'Você é parte nessa, então não vota. Aguarde o resultado.', answered: 'Resposta registrada. Dá pra trocar até fechar.',
     revealAuthor: 'Revelar quem escreveu', revealSub: 'O nome aparece no telão pra todo mundo.',
@@ -79,7 +95,7 @@ const T = {
     waitLobby: 'Waiting for the host to start', waitLobbySub: 'Meanwhile, place your bets in the Betting Pool, under the Games tab.',
     waitTv: 'Watch the big screen 👀', waitTvSub: 'The next vote will show up here by itself.',
     mataDone: 'You finished the Face-Off', mataDoneSub: 'Wait for the ranking on the big screen.',
-    voteFor: 'Vote', voteSaved: 'Vote saved. You can change it until voting closes.', silenced: "You were eliminated in the Hot Seat and can't vote in this category.",
+    voteFor: 'Vote', voteSaved: "Vote confirmed. It can't be changed.", voteHint: 'Tap who you pick.', voteAsk: 'Vote for {0}?', voteAskSub: "Once confirmed, it can't be changed.", voteYes: 'Confirm vote', silenced: "You were eliminated in the Hot Seat and can't vote in this category.",
     bribe: 'Bribe', bribeSub: 'Buy an extra vote in this category ({0} of {1} used).', bribeBtn: 'Buy extra vote', bribeFirst: 'Vote first to unlock bribes.',
     excluded: "You are part of this one, so you can't vote. Wait for the result.", answered: 'Answer saved. You can change it until it closes.',
     revealAuthor: 'Reveal who wrote it', revealSub: 'The name shows on the big screen for everyone.',
@@ -117,6 +133,16 @@ let turn = 0; // qual foto de cada um mostrar; muda a cada pergunta
 let buzzKey = null;
 const photosOf = (id) => { const x = state && state.players.find((y) => y.id === id); return x ? x.photos : null; };
 // Botão de opção: com rosto quando a opção é uma pessoa.
+// Quadrado com a foto inteira e o nome por cima; sem foto, as iniciais.
+function tileBody(name, photos, turnN, extra) {
+  const list = photos || [];
+  const ini = String(name || '?').trim().split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
+  const pic = list.length
+    ? `<img src="/api/photo/${esc(turnN === 'cover' ? list[0] : list[(hashName(name) + (turnN || 0)) % list.length])}" alt="">`
+    : `<span class="ini" style="--h:${hashName(name) % 360}" aria-hidden="true">${esc(ini)}</span>`;
+  return `${pic}<span class="nm">${esc(name)}${extra || ''}</span>`;
+}
+const tile = (name, photos, turnN, attrs, cls, extra) => `<button class="tile ${cls || ''}" ${attrs}>${tileBody(name, photos, turnN, extra)}</button>`;
 const optFace = (o, cls) => { const ph = photosOf(o.id); return ph ? face(o.pt, ph, turn, cls) : ''; };
 
 const t = (k, ...a) => {
@@ -148,13 +174,13 @@ function viewJoin() {
   const head = `<div><h1>JACK<br>AWARDS</h1><p class="center muted" style="margin-top:10px">${t('tagline')}</p></div>`;
   if (claim) {
     return `<div class="wrap join">${head}
-      <div class="stack center">${face(claim.name, claim.photos, 'cover', 'lg')}<h2>${esc(claim.name)}</h2></div>
+      <div class="tile big">${tileBody(claim.name, claim.photos, 'cover')}</div>
       <div class="stack"><div><label for="joinCode">${t('codeFor', esc(claim.name))}</label><input type="text" id="joinCode" inputmode="numeric" maxlength="3" autocomplete="off"></div>
         <button class="btn primary block" ${act('join')}>${t('enter')}</button>
         <button class="btn ghost block" ${act('unclaim')}>${t('back')}</button></div></div>`;
   }
   const people = roster.length ? `<div class="stack"><p class="center"><strong>${t('whoAreYou')}</strong></p>
-      <div class="people">${roster.map((x) => `<button class="person ${x.away ? '' : 'in'}" ${act('pick', { id: x.id })}>${face(x.name, x.photos, 'cover', 'lg')}<span>${esc(x.name)}</span>${x.away ? '' : `<span class="muted small">${t('alreadyIn')}</span>`}</button>`).join('')}</div></div>` : '';
+      <div class="tiles three">${roster.map((x) => tile(x.name, x.photos, 'cover', act('pick', { id: x.id }), x.away ? '' : 'off', x.away ? '' : `<small>${t('alreadyIn')}</small>`)).join('')}</div></div>` : '';
   return `<div class="wrap join" ${roster.length ? 'style="justify-content:flex-start;padding-top:24px;padding-bottom:24px"' : ''}>${head}${langs}${people}
     <div class="stack">
       <div><label for="joinName">${roster.length ? t('notListed') + ' ' : ''}${t('yourName')}</label><input type="text" id="joinName" maxlength="18" autocomplete="off" autocapitalize="words"></div>
@@ -193,31 +219,39 @@ function viewNow(s) {
   const n = s.now;
   if (n.type === 'vote') {
     if (n.silenced) return `<div class="card hero"><p class="muted small">${t('voteFor')}</p><h2 class="gold">${tx(n.title)}</h2><p style="margin-top:12px">${t('silenced')}</p></div>`;
-    const opts = n.options.map((o) => `<button class="btn ${photosOf(o.id) ? 'pic' : ''} ${n.myVote === o.id ? 'on' : ''}" aria-pressed="${n.myVote === o.id}" ${act('send', { action: 'vote', catId: n.catId, target: o.id })}>${optFace(o)}${tx(o)}</button>`).join('');
+    const voted = !!n.myVote;
+    const pick = (o) => (voted ? 'disabled' : act('choose', { catId: n.catId, target: o.id, name: tx(o) }));
+    const opts = n.people
+      ? n.options.map((o) => tile(o.pt, photosOf(o.id), turn, pick(o) + ` aria-pressed="${n.myVote === o.id}"`, n.myVote === o.id ? 'on' : voted ? 'off' : '')).join('')
+      : n.options.map((o) => `<button class="btn ${n.myVote === o.id ? 'on' : ''}" aria-pressed="${n.myVote === o.id}" ${pick(o)}>${tx(o)}</button>`).join('');
     const bribe = n.myVote
       ? `<p class="muted small">${t('bribeSub', n.myExtras, s.maxExtras)}</p>
          <select id="bribeTarget" aria-label="${t('bribe')}">${n.options.map((o) => `<option value="${esc(o.id)}" ${o.id === n.myVote ? 'selected' : ''}>${tx(o)}</option>`).join('')}</select>
          <button class="btn block" ${n.myExtras >= s.maxExtras ? 'disabled' : ''} ${act('bribe', { catId: n.catId })}>💸 ${t('bribeBtn')} ${cost('propina')}</button>`
       : `<p class="muted small">${t('bribeFirst')}</p>`;
     return `<div class="card stack"><div class="center"><p class="muted small">${t('voteFor')}</p><h2 class="gold" style="font-size:1.6rem">${tx(n.title)}</h2></div>
-        <div class="opts">${opts}</div>${n.myVote ? `<p class="small center" style="color:var(--ok)">${t('voteSaved')}</p>` : ''}</div>
+        ${voted ? `<p class="small center" style="color:var(--ok)">🔒 ${t('voteSaved')}</p>` : `<p class="muted small center">${t('voteHint')}</p>`}
+        <div class="${n.people ? 'tiles' : 'opts'}">${opts}</div></div>
       <div class="card stack"><h3>💸 ${t('bribe')}</h3>${bribe}</div>`;
   }
   if (n.type === 'poll') {
     const two = n.options.length === 2;
+    const answer = (o) => act('send', { action: 'pollAnswer', pollId: n.pollId, option: o.id }) + ` aria-pressed="${n.myAnswer === o.id}"`;
+    const grid = n.options.every((o) => photosOf(o.id)) // opções são pessoas: quadrados com a foto
+      ? `<div class="tiles">${n.options.map((o) => tile(o.pt, photosOf(o.id), turn, answer(o), n.myAnswer === o.id ? 'on' : '')).join('')}</div>`
+      : `<div class="opts ${two ? 'two' : ''}">${n.options.map((o) => `<button class="btn ${n.myAnswer === o.id ? 'on' : ''}" ${answer(o)}>${tx(o)}</button>`).join('')}</div>`;
     const body = n.excluded
       ? `<p class="center">${t('excluded')}</p>`
-      : `<div class="opts ${two ? 'two' : ''}">${n.options.map((o) => `<button class="btn ${photosOf(o.id) ? 'pic' : ''} ${n.myAnswer === o.id ? 'on' : ''}" aria-pressed="${n.myAnswer === o.id}" ${act('send', { action: 'pollAnswer', pollId: n.pollId, option: o.id })}>${optFace(o)}${tx(o)}</button>`).join('')}</div>
-         ${n.myAnswer ? `<p class="small center" style="color:var(--ok)">${t('answered')}</p>` : ''}`;
+      : `${grid}${n.myAnswer ? `<p class="small center" style="color:var(--ok)">${t('answered')}</p>` : ''}`;
     return `<div class="card stack"><div class="center"><h2 style="font-size:1.35rem">${tx(n.title)}</h2>${n.sub ? `<p class="muted" style="margin-top:6px">${tx(n.sub)}</p>` : ''}</div>${body}</div>
       ${n.kind === 'correio' ? viewReveal() : ''}`;
   }
   if (n.type === 'reveal') return `<div class="card hero"><h2 style="font-size:1.3rem">${tx(n.title)}</h2></div>${viewReveal()}`;
   if (n.type === 'mata') {
     return `<div class="card stack"><p class="muted small center">${t('mataQ', n.i + 1, n.total)}</p><h2 class="center" style="font-size:1.4rem">${tx(n.q)}</h2>
-      <div class="opts two">
-        <button class="btn" style="flex-direction:column" ${act('send', { action: 'mataPick', choice: n.a.id })}>${face(n.a.name, photosOf(n.a.id), turn, 'lg')}${esc(n.a.name)}</button>
-        <button class="btn" style="flex-direction:column" ${act('send', { action: 'mataPick', choice: n.b.id })}>${face(n.b.name, photosOf(n.b.id), turn, 'lg')}${esc(n.b.name)}</button>
+      <div class="tiles">
+        ${tile(n.a.name, photosOf(n.a.id), turn, act('send', { action: 'mataPick', choice: n.a.id }))}
+        ${tile(n.b.name, photosOf(n.b.id), turn, act('send', { action: 'mataPick', choice: n.b.id }))}
       </div></div>`;
   }
   const k = n.mode === 'lobby' ? 'waitLobby' : n.mode === 'mataDone' ? 'mataDone' : 'waitTv';
@@ -392,6 +426,25 @@ const ACTIONS = {
     }
   },
   send(a) { send(a); },
+  // Voto: mostra quem foi escolhido e pede confirmação, porque depois não dá pra trocar.
+  choose(a) {
+    const old = document.querySelector('.ask-back');
+    if (old) old.remove();
+    const ph = photosOf(a.target);
+    const back = document.createElement('div');
+    back.className = 'ask-back';
+    back.innerHTML = `<div class="card stack ask" role="alertdialog" aria-modal="true" aria-label="${esc(t('voteAsk', a.name))}">
+      ${ph ? `<div class="tile big">${tileBody(a.name, ph, turn)}</div>` : ''}
+      <h2 class="center">${esc(t('voteAsk', a.name))}</h2><p class="muted small center">${t('voteAskSub')}</p>
+      <div class="row"><button class="btn grow" data-ask="no">${t('back')}</button><button class="btn primary grow" data-ask="yes">✅ ${t('voteYes')}</button></div></div>`;
+    back.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-ask]');
+      if (!b && e.target !== back) return;
+      back.remove();
+      if (b && b.dataset.ask === 'yes') send({ action: 'vote', catId: a.catId, target: a.target });
+    });
+    document.body.appendChild(back);
+  },
   bribe(a) { send({ action: 'propina', catId: a.catId, target: val('bribeTarget') }, '💸'); },
   async mail() { if (await send({ action: 'correio', text: val('mailText') }, t('sent'))) clear('mailText'); },
   async court() { if (await send({ action: 'tribunal', target: val('courtWho'), text: val('courtText') }, t('sent'))) clear('courtText', 'courtWho'); },
