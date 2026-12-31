@@ -110,19 +110,19 @@ const jpeg = (seed, size) => { const b = Buffer.alloc(size || 600, seed); b[0] =
   const bytes = Buffer.from(await img.arrayBuffer());
   assert.equal(bytes.length, 600);
   assert.equal(bytes[5], 2);
-  assert.equal((await fetch(`${base}/api/photo/${id.Gordin}-9`)).status, 404);
+  assert.equal((await fetch(`${base}/api/photo/${id.Gordin}-99`)).status, 404);
   assert.equal((await fetch(`${base}/api/photo/..%2Fstate`)).status, 404);
 
-  // limite de 8 por pessoa
-  for (let i = 3; i <= 8; i += 1) assert.equal((await up({ 'x-pin': pin }, { playerId: id.Gordin, data: jpeg(i) })).status, 200);
-  assert.equal((await up({ 'x-pin': pin }, { playerId: id.Gordin, data: jpeg(9) })).status, 400);
+  // limite de 20 por pessoa
+  for (let i = 3; i <= 20; i += 1) assert.equal((await up({ 'x-pin': pin }, { playerId: id.Gordin, data: jpeg(i) })).status, 200);
+  assert.equal((await up({ 'x-pin': pin }, { playerId: id.Gordin, data: jpeg(21) })).status, 400);
 
   // apagar uma: some da lista e do armazenamento; o número não é reaproveitado
   await admin('photoRemove', { playerId: id.Gordin, n: 2 });
   await admin('photoRemove', { playerId: id.Gordin, n: 2 }, 400);
   assert.equal((await fetch(`${base}/api/photo/${id.Gordin}-2`)).status, 404);
-  const next = await up({ 'x-pin': pin }, { playerId: id.Gordin, data: jpeg(9) });
-  assert.equal(next.data.key, `${id.Gordin}-9`);
+  const next = await up({ 'x-pin': pin }, { playerId: id.Gordin, data: jpeg(21) });
+  assert.equal(next.data.key, `${id.Gordin}-21`);
 
   // --- quem entrou digitando o nome pode ser cadastrado depois: continua no jogo e passa a ficar no cadastro
   await admin('playerAddMany', { text: 'ze' });
@@ -148,7 +148,7 @@ const jpeg = (seed, size) => { const b = Buffer.alloc(size || 600, seed); b[0] =
   a = await adminView();
   assert.deepEqual(a.players.map((p) => p.name), ['Lucas', 'Gordin', 'Birão', 'Gringo', 'Zé']);
   assert.ok(a.players.every((p) => p.away && p.credits === a.settings.startCredits));
-  assert.equal(a.players.find((p) => p.name === 'Gordin').photos.length, 8);
+  assert.equal(a.players.find((p) => p.name === 'Gordin').photos.length, 20);
   assert.equal((await fetch(`${base}/api/photo/${id.Gordin}-1`)).status, 200);
   assert.equal((await call('GET', '/api/state', { 'x-token': gringo.data.token })).status, 401);
   // pessoa nova depois de zerar não reaproveita o número de ninguém

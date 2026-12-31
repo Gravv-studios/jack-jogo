@@ -75,7 +75,7 @@ function pickPhotos(many) {
     input.style.display = 'none';
     input.addEventListener('change', async () => {
       const out = [];
-      for (const file of [...input.files].slice(0, 8)) { try { out.push(await shrinkPhoto(file)); } catch (e) { /* imagem que o navegador não abre */ } }
+      for (const file of [...input.files].slice(0, 20)) { try { out.push(await shrinkPhoto(file)); } catch (e) { /* imagem que o navegador não abre */ } }
       input.remove();
       resolve(out);
     });
