@@ -53,6 +53,9 @@
   .url { font-family: ui-monospace, Menlo, monospace; font-size: 3.6vh; color: var(--text); }
   .joinbox { position: absolute; right: 2.5vw; bottom: 2.5vh; display: flex; align-items: center; gap: 1vw; padding: 1.2vh 1.2vw; border-radius: 1.6vh; background: rgba(23, 21, 31, 0.9); border: 1px solid var(--line); text-align: left; font-size: 1.9vh; }
   .joinbox img { width: 9vh; height: 9vh; background: #fff; border-radius: 0.8vh; padding: 0.4vh; }
+  .soundcall { position: absolute; left: 50%; top: 1.5vh; transform: translateX(-50%); font: inherit; font-size: 2.6vh; font-weight: 700; padding: 1.2vh 2.4vw; border-radius: 99px; border: 0.3vh solid var(--gold); background: #2c2512; color: var(--gold); cursor: pointer; white-space: nowrap; z-index: 5; animation: blink 1.2s ease-in-out infinite; }
+  .soundcall .en { display: block; font-size: 1.8vh; font-weight: 400; }
+  @media (prefers-reduced-motion: reduce) { .soundcall { animation: none; } }
   .flash { position: absolute; left: 2.5vw; bottom: 2.5vh; max-width: 62vw; padding: 1.6vh 2vw; border-radius: 1.6vh; background: #2a2638; border: 1px solid var(--gold-deep); font-size: 2.7vh; text-align: left; animation: slide 0.4s both; }
   .flash .en { display: block; font-size: 0.8em; }
   .verdict { font-family: var(--display); font-size: min(13vh, 9vw); line-height: 1; }
@@ -205,13 +208,16 @@ document.addEventListener('click', (e) => {
 document.addEventListener('keydown', unlockSound);
 
 // ------------------------------------------------------------ música do jogo
-// O arquivo é escolhido aqui no telão e fica guardado neste navegador (não sobe pra internet).
+// O apresentador envia a música pelo painel e o telão baixa sozinho, uma vez por navegador (fica guardada aqui).
+// Também dá pra escolher um arquivo direto no telão: aí ele vale só neste navegador.
 // A batida do começo vira o fundo do jogo; o vencedor e o logo da abertura aparecem cravados no drop.
 const MUSIC = { beat: 0.4, hit: 48, lead: 88, loopBars: 16 }; // 150 bpm; o grave explode aos 48 s, 88 batidas depois de a batida entrar (12,8 s)
 let song = null; // a música inteira
 let bed = null; // do começo até o fim do laço da batida, com a emenda suavizada
 let songName = '';
 let songMsg = '';
+let songV = null; // versão da música do jogo com que este navegador já está acertado
+let fetchingV = null;
 let T = { hit: MUSIC.hit, a: MUSIC.hit - MUSIC.lead * MUSIC.beat, b: 0 }; // tempos medidos no arquivo carregado
 let playing = null; // { key, src, gain, t0 } · t0 = instante em que a música estaria no segundo zero
 let sceneKey = null;
@@ -255,24 +261,60 @@ function prepareSong() {
   }
   T = { hit, a: A / sr, b: B / sr };
 }
-async function loadSong(data, name, keep) {
+async function loadSong(data, name, keep, v) {
   try {
     ensureCtx();
-    song = await actx.decodeAudioData(data.slice(0));
+    const decoded = await actx.decodeAudioData(data.slice(0));
+    stopMusic(0.05);
+    song = decoded;
     songName = name || 'música';
     prepareSong();
     songMsg = '';
-    if (keep) await idb('readwrite', (st) => st.put({ name: songName, data }, 'music'));
-  } catch (e) { song = null; bed = null; songMsg = 'não consegui ler esse arquivo'; }
+    if (v !== undefined) songV = v;
+    if (keep) await idb('readwrite', (st) => st.put({ name: songName, data, v: songV }, 'music')).catch(() => {}); // sem espaço pra guardar: baixa de novo na próxima vez
+  } catch (e) { if (!song) bed = null; songMsg = 'não consegui ler esse arquivo'; }
   sceneKey = null;
   render();
 }
 document.getElementById('musicFile').addEventListener('change', async (e) => {
   const f = e.target.files[0];
   e.target.value = '';
-  if (f) loadSong(await f.arrayBuffer(), f.name, true);
+  // Escolhida na mão, vale no lugar da música do jogo até o apresentador enviar outra.
+  if (f) loadSong(await f.arrayBuffer(), f.name, true, state && state.music ? state.music.v : null);
 });
-idb('readonly', (st) => st.get('music')).then((rec) => { if (rec && rec.data) loadSong(rec.data, rec.name, false); }).catch(() => {});
+const stored = idb('readonly', (st) => st.get('music')).then((rec) => (rec && rec.data ? loadSong(rec.data, rec.name, false, rec.v || null) : null)).catch(() => {});
+
+// Baixa a música do jogo quando o apresentador enviou uma que este navegador ainda não tem.
+async function syncMusic(m) {
+  await stored;
+  if (!m || m.v === songV || fetchingV === m.v) return;
+  fetchingV = m.v;
+  try {
+    const parts = [];
+    for (let i = 0; i < m.n; i += 1) {
+      songMsg = `baixando a música… ${Math.round((i / m.n) * 100)}%`;
+      render();
+      let buf = null;
+      for (let tries = 0; !buf; tries += 1) {
+        try {
+          const r = await fetch(`/api/music/${m.v}/${i}`);
+          if (!r.ok) throw new Error('falhou');
+          buf = new Uint8Array(await r.arrayBuffer());
+        } catch (e) { if (tries >= 3) throw e; await new Promise((ok) => setTimeout(ok, 800)); }
+      }
+      parts.push(buf);
+    }
+    const all = new Uint8Array(parts.reduce((t, p) => t + p.length, 0));
+    let at = 0;
+    for (const p of parts) { all.set(p, at); at += p.length; }
+    await loadSong(all.buffer, 'música do jogo', true, m.v);
+    fetchingV = null;
+  } catch (e) {
+    songMsg = 'não deu pra baixar a música';
+    render();
+    setTimeout(() => { fetchingV = null; }, 8000); // tenta de novo daqui a pouco
+  }
+}
 
 function stopMusic(fade) {
   if (!playing) return;
@@ -530,14 +572,16 @@ function render() {
   paint(barEl, `<span class="brand">JACK AWARDS</span>${offline ? '<span class="tag live">sem conexão</span>' : ''}
       ${s.auto ? `<span class="tag">⚡ automático${s.autoLeft != null ? ` · fecha em ${s.autoLeft}s` : ''}</span>` : ''}
       <button class="snd ${soundOn() ? '' : 'off'}" data-do="sound" aria-pressed="${soundOn()}">${soundOn() ? '🔊 som ligado' : '🔇 clique aqui pra ligar o som'}</button>
-      <button class="snd" data-do="music" title="${esc(song ? songName + ' · clique pra trocar' : 'Escolha o arquivo da música do jogo')}">${song ? '🎵 música pronta' : songMsg ? '🎵 ' + songMsg : '🎵 escolher a música'}</button>
+      <button class="snd" data-do="music" title="${esc(song ? songName + ' · clique pra trocar' : 'Escolha o arquivo da música do jogo')}">${songMsg ? '🎵 ' + songMsg : song ? '🎵 música pronta' : s.music ? '🎵 baixando a música…' : '🎵 escolher a música'}</button>
       <span class="stat">👥 <strong>${s.playerCount}</strong> · Cofre <span class="en">Pot</span> <strong>R$ ${s.pot}</strong>${s.bingo ? ' · 🎱 Bingo' : ''}</span>`);
   paint(stageEl, body);
-  paint(overEl, join + fl);
+  // Som desligado: aviso grande, porque sem um clique na página o navegador não toca nada.
+  const call = !soundOn() && !muted ? `<button class="soundcall" data-do="sound">🔇 Som desligado · clique em qualquer lugar da tela<span class="en">Sound is off · click anywhere</span></button>` : '';
+  paint(overEl, join + fl + call);
 }
 
 async function refresh() {
-  try { state = await request('GET', '/api/state?role=tv'); offline = false; clocks(state); }
+  try { state = await request('GET', '/api/state?role=tv'); offline = false; clocks(state); syncMusic(state.music); }
   catch (e) { offline = true; }
   render();
 }

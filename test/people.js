@@ -188,6 +188,44 @@ const jpeg = (seed, size) => { const b = Buffer.alloc(size || 600, seed); b[0] =
   // só quem tem destaque marcado fica com a mesma foto quando ganha
   assert.deepEqual((await tv()).covers, ['Gordin']);
 
+  // --- música do jogo: o painel envia em pedaços e o telão baixa igualzinho
+  const song = Buffer.alloc(600000);
+  for (let i = 0; i < song.length; i += 1) song[i] = (i * 31 + (i >> 8)) & 255;
+  const PIECE = 261000;
+  const sendSong = async (v, bytes, name) => {
+    const n = Math.ceil(bytes.length / PIECE);
+    for (let i = 0; i < n; i += 1) {
+      const r = await call('POST', '/api/music', { 'x-pin': pin }, { v, i, n, data: bytes.subarray(i * PIECE, (i + 1) * PIECE).toString('base64'), name, size: bytes.length });
+      assert.equal(r.status, 200, JSON.stringify(r.data));
+      if (i < n - 1) assert.notEqual(((await tv()).music || {}).v, v, 'a música só vale depois do último pedaço');
+    }
+    return n;
+  };
+  const getSong = async (m) => Buffer.concat(await Promise.all(Array.from({ length: m.n }, async (_, i) => { const r = await fetch(`${base}/api/music/${m.v}/${i}`); assert.equal(r.status, 200); return Buffer.from(await r.arrayBuffer()); })));
+  assert.equal((await tv()).music, null);
+  assert.equal((await call('POST', '/api/music', { 'x-pin': '0000' }, { v: '1700000000001', i: 0, n: 1, data: 'AAAA' })).status, 401, 'sem a senha do painel não envia');
+  assert.equal((await call('POST', '/api/music', { 'x-pin': pin }, { v: '1700000000001', i: 3, n: 2, data: 'AAAA' })).status, 400);
+  assert.equal((await call('POST', '/api/music', { 'x-pin': pin }, { v: '1700000000001', i: 0, n: 1, data: 'não é base64!' })).status, 400);
+  assert.equal(await sendSong('1700000000001', song, 'batida'), 3);
+  let m = (await tv()).music;
+  assert.deepEqual(m, { v: '1700000000001', n: 3 });
+  assert.ok((await getSong(m)).equals(song), 'a música baixada é igual à enviada');
+  assert.equal((await adminView()).settings.music.name, 'batida');
+  // trocar: a nova vale e os pedaços da antiga somem
+  const song2 = Buffer.from(song).reverse().subarray(0, 300000);
+  await sendSong('1700000000002', song2, 'outra');
+  m = (await tv()).music;
+  assert.deepEqual(m, { v: '1700000000002', n: 2 });
+  assert.ok((await getSong(m)).equals(song2));
+  assert.equal((await fetch(`${base}/api/music/1700000000001/0`)).status, 404);
+  // zerar a partida não apaga a música; tirar apaga
+  await admin('resetGame', { confirm: 'ZERAR' });
+  assert.deepEqual((await tv()).music, m);
+  assert.ok((await getSong(m)).equals(song2));
+  await admin('musicRemove');
+  assert.equal((await tv()).music, null);
+  assert.equal((await fetch(`${base}/api/music/${m.v}/0`)).status, 404);
+
   server.close();
   fs.rmSync(process.env.JACK_DATA, { recursive: true, force: true });
   console.log(`OK: cadastro e fotos passaram (${HOSTED ? 'versão hospedada' : 'servidor do Mac'}).`);

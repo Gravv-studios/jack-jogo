@@ -99,7 +99,9 @@ Quando um texto entra sem a versão em inglês (categoria, enquete, texto do tel
 
 ## Música do jogo, abertura e drop
 
-- No telão, clique em "🎵 escolher a música" e escolha o arquivo (a cópia fica em `musica/`, que não vai pro GitHub). O arquivo fica guardado naquele navegador: não sobe pra internet e só precisa escolher uma vez por navegador.
+- No painel, em "Agora no telão", clique em "🎵 Enviar a música" e escolha o arquivo (a cópia fica em `musica/`, que não vai pro GitHub). A música fica guardada junto com a partida (no banco, ou em `data/musica` no Mac) e todo telão baixa sozinho, uma vez por navegador. "Zerar partida" não apaga a música; "Tirar" apaga.
+- No telão, clique uma vez em qualquer lugar da tela pra ligar o som: sem um clique o navegador não toca nada. Enquanto o som está desligado aparece um aviso grande no alto.
+- Também dá pra escolher um arquivo direto no telão ("🎵 escolher a música"): aí ele vale só naquele navegador.
 - Com a música carregada e o som ligado: a batida do começo toca de fundo na entrada e nas votações; quando a votação fecha ela some (ficam os tambores); e o vencedor aparece cravado no drop.
 - No painel, "🎬 Abertura com música" roda a apresentação de 1 minuto: textos de abertura, cada pessoa cadastrada aparecendo no ritmo da batida, contagem 3-2-1 na pausa e o logo no drop. Depois volta pra tela de entrada, ou segue pra primeira pergunta se o piloto automático estiver ligado.
 - Sem música carregada tudo funciona igual, com os sons de sempre.

@@ -31,6 +31,7 @@
 <body>
 <div class="wrap" id="app"></div>
 <input type="file" id="bulkPhotos" accept="image/*" multiple hidden aria-label="Fotos pelo nome do arquivo">
+<input type="file" id="gameMusic" accept="audio/*,.mp3,.m4a,.wav,.ogg" hidden aria-label="Música do jogo">
 <script src="/shared.js"></script>
 <script>
 'use strict';
@@ -38,6 +39,7 @@ const app = document.getElementById('app');
 let pin = localStorage.getItem('jack.pin') || '';
 let state = null;
 let badPin = false;
+let musicUp = null; // envio da música em andamento: { done, total }
 const headers = () => ({ 'x-pin': pin });
 const STATUS = { pending: ['aguardando', ''], voting: ['VOTANDO', 'live'], closed: ['fechada', 'live'], revealed: ['revelada', 'done'] };
 const TYPE = { correio: '💌 Correio Anônimo', tribunal: '⚖️ Tribunal', sabotagem: '🎯 Sabotagem' };
@@ -109,7 +111,15 @@ function viewLive(s) {
         <button class="btn sm primary" ${act('autoStart', { deck: 'likely' })}>▶️ Piloto automático: Quem É Mais Provável</button></div>
         <p class="muted small">Ligado, o jogo passa de uma pergunta pra outra sozinho e você joga junto.</p></div>`;
   return `<section class="card stack"><h3>🎬 Agora no telão</h3>${auto}${h}
-    <div class="row">${btn('🎬 Abertura com música', 'introStart', {})}${btn('Tela de entrada', 'stage', { mode: 'lobby' })}${btn('Ranking de créditos', 'stage', { mode: 'ranking', kind: 'credits' })}${btn('Corrupto do Ano', 'stage', { mode: 'ranking', kind: 'corrupto' })}</div></section>`;
+    <div class="row">${btn('🎬 Abertura com música', 'introStart', {})}${btn('Tela de entrada', 'stage', { mode: 'lobby' })}${btn('Ranking de créditos', 'stage', { mode: 'ranking', kind: 'credits' })}${btn('Corrupto do Ano', 'stage', { mode: 'ranking', kind: 'corrupto' })}</div>
+    ${viewMusic(s)}</section>`;
+}
+// Música do jogo: enviada uma vez aqui, o telão baixa sozinho em qualquer navegador.
+function viewMusic(s) {
+  const m = s.settings.music;
+  if (musicUp) return `<div class="item stack"><p>🎵 Enviando a música… <strong>${Math.round((musicUp.done / musicUp.total) * 100)}%</strong></p><p class="muted small">Não feche esta página até terminar.</p></div>`;
+  if (!m) return `<div class="item stack"><p>🎵 <strong>Música do jogo: ainda não enviada.</strong></p><p class="muted small">Sem ela a abertura roda só com os sons padrão, sem a batida e sem o drop. Envie o arquivo uma vez e todo telão passa a tocar sozinho.</p><div class="row"><button class="btn sm primary" ${act('musicPick')}>🎵 Enviar a música</button></div></div>`;
+  return `<div class="item stack"><p>🎵 Música do jogo: <strong>${esc(m.name)}</strong> <span class="muted small">(${(m.size / 1048576).toFixed(1).replace('.', ',')} MB)</span></p><p class="muted small">O telão baixa sozinho. Lá, clique uma vez em qualquer lugar da tela pra ligar o som.</p><div class="row"><button class="btn sm" ${act('musicPick')}>Trocar a música</button><button class="btn sm" ${act('musicRemove')}>Tirar</button></div></div>`;
 }
 
 function viewWinners(s) {
@@ -347,6 +357,8 @@ const ACTIONS = {
     await refresh();
   },
   photoBulk() { document.getElementById('bulkPhotos').click(); },
+  musicPick() { if (!musicUp) document.getElementById('gameMusic').click(); },
+  async musicRemove() { if (await ask('Tirar a música do jogo? O telão volta a tocar só os sons padrão.', 'Tirar')) run({ action: 'musicRemove' }, 'Música tirada.'); },
   async photoRemove(a) { if (await ask(`Apagar esta foto de ${a.name}?`, 'Apagar')) run({ action: 'photoRemove', playerId: a.playerId, n: a.n }); },
   async release(a) { if (await ask(`Soltar o cadastro de ${a.name}? Quem entrou com esse nome sai do jogo, e a pessoa certa pode entrar tocando no nome.`, 'Soltar')) run({ action: 'playerRelease', playerId: a.playerId }); },
   async removePlayer(a) { if (await ask(`Tirar ${a.name} do jogo? Os créditos dele(a) somem.`, 'Tirar')) run({ action: 'playerRemove', playerId: a.playerId }); },
@@ -417,6 +429,34 @@ document.getElementById('bulkPhotos').addEventListener('change', async (e) => {
   }
   const good = ok === 1 ? '1 foto guardada.' : `${ok} fotos guardadas.`;
   toast(lost.length ? `${good} Ficou de fora: ${lost.join(', ')}` : good, lost.length > 0);
+  await refresh();
+});
+
+// Envia a música em pedaços pequenos (o site não aceita um arquivo grande de uma vez). Só o último pedaço faz ela valer.
+const MUSIC_PIECE = 261000;
+const toB64 = (bytes) => { let t = ''; for (let i = 0; i < bytes.length; i += 0x8000) t += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)); return btoa(t); };
+document.getElementById('gameMusic').addEventListener('change', async (e) => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (!file || musicUp) return;
+  if (file.size > 12 * 1048576) { toast('Arquivo grande demais: use um mp3 de até 12 MB.', true); return; }
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const n = Math.max(1, Math.ceil(bytes.length / MUSIC_PIECE));
+  const v = String(Date.now());
+  musicUp = { done: 0, total: n };
+  render();
+  try {
+    for (let i = 0; i < n; i += 1) {
+      const body = { v, i, n, data: toB64(bytes.subarray(i * MUSIC_PIECE, (i + 1) * MUSIC_PIECE)), name: file.name.replace(/\.[a-z0-9]+$/i, ''), size: bytes.length };
+      for (let tries = 0; ; tries += 1) {
+        try { await request('POST', '/api/music', headers(), body); break; } catch (err) { if (tries >= 2) throw err; }
+      }
+      musicUp.done = i + 1;
+      render();
+    }
+    toast('Música guardada. O telão já pode tocar.');
+  } catch (err) { toast('Não deu pra enviar a música: ' + (err.message || 'tente de novo'), true); }
+  musicUp = null;
   await refresh();
 });
 
