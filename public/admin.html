@@ -222,7 +222,8 @@ function render() {
   const s = state;
   paint(app, `<div class="head"><h1 class="grow">JACK AWARDS · apresentador</h1><span class="price num">Cofre R$ ${s.pot}</span></div>
     <div class="stack">
-      <p class="muted small">Celulares entram em <strong>${esc(s.joinUrl.replace(/^https?:\/\//, ''))}</strong> · telão em <strong>/tv</strong> no Mac</p>
+      <div class="row"><a class="btn sm primary" href="/tv" target="_blank" rel="noopener">📺 Abrir telão em outra guia</a><a class="btn sm" href="/" target="_blank" rel="noopener">📱 Abrir tela do jogador</a></div>
+      <p class="muted small">Celulares entram em <strong>${esc(s.joinUrl.replace(/^https?:\/\//, ''))}</strong>. O telão é a guia que vai pra TV; este painel fica só com você.</p>
       ${viewPending(s)}${viewLive(s)}${viewCeremony(s)}${viewGames(s)}${viewPlayers(s)}${viewConfig(s)}
     </div>`);
 }
