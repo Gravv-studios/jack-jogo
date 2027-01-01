@@ -113,3 +113,10 @@ Quando um texto entra sem a versão em inglês (categoria, enquete, texto do tel
 - Pra adicionar perguntas, use a caixa da seção: uma por linha, e pode escrever só o final ("de dormir no rolê").
 - Voto: a pessoa toca em quem escolhe, confirma e pronto. Depois de confirmado não dá pra trocar.
 - No celular as pessoas aparecem em quadrados grandes com a foto inteira; no telão, finalistas e vencedor também aparecem com a foto quadrada, sem corte redondo.
+
+## Música de vitória de cada pessoa
+
+- Cada pessoa pode ter a própria música: quando ela ganha sozinha (premiação ou Quem É Mais Provável), a música do jogo faz a subida e, no drop, entra a música dela a partir do segundo marcado. Toca por até 20 segundos. Em empate fica a música do jogo.
+- No painel, em Pessoas: "🎵 Colocar música de vitória" em cada pessoa, e o campo "Começa no segundo" (o drop daquela música).
+- Várias de uma vez: "🎵 Enviar músicas de vitória pelo nome do arquivo". O nome diz de quem é (calil.mp3) e, se tiver o segundo no nome, já entra marcado (calil 20s.mp3, birão 126s.mp3).
+- Os arquivos ficam guardados junto com a partida, como a música do jogo, e o telão baixa sozinho. Até 12 MB cada; prefira trechos curtos.

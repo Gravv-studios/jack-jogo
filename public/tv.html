@@ -200,7 +200,7 @@ document.addEventListener('click', (e) => {
   const b = e.target.closest('button[data-do]');
   if (b && b.dataset.do === 'music') { unlockSound(); document.getElementById('musicFile').click(); return; }
   if (b && b.dataset.do === 'sound') {
-    if (soundOn()) { muted = true; stopMusic(0.05); actx.suspend().then(render); } else { muted = false; unlockSound(); }
+    if (soundOn()) { muted = true; stopMusic(0.05); stopClip(0.05); clipKey = null; actx.suspend().then(render); } else { muted = false; unlockSound(); }
     return;
   }
   unlockSound();
@@ -284,35 +284,119 @@ document.getElementById('musicFile').addEventListener('change', async (e) => {
 });
 const stored = idb('readonly', (st) => st.get('music')).then((rec) => (rec && rec.data ? loadSong(rec.data, rec.name, false, rec.v || null) : null)).catch(() => {});
 
+// Busca um áudio guardado no jogo, pedaço por pedaço, e devolve o arquivo inteiro.
+async function fetchParts(m, onPart) {
+  const parts = [];
+  for (let i = 0; i < m.n; i += 1) {
+    if (onPart) onPart(i);
+    let buf = null;
+    for (let tries = 0; !buf; tries += 1) {
+      try {
+        const r = await fetch(`/api/music/${m.v}/${i}`);
+        if (!r.ok) throw new Error('falhou');
+        buf = new Uint8Array(await r.arrayBuffer());
+      } catch (e) { if (tries >= 3) throw e; await new Promise((ok) => setTimeout(ok, 800)); }
+    }
+    parts.push(buf);
+  }
+  const all = new Uint8Array(parts.reduce((t, p) => t + p.length, 0));
+  let at = 0;
+  for (const p of parts) { all.set(p, at); at += p.length; }
+  return all.buffer;
+}
 // Baixa a música do jogo quando o apresentador enviou uma que este navegador ainda não tem.
 async function syncMusic(m) {
   await stored;
   if (!m || m.v === songV || fetchingV === m.v) return;
   fetchingV = m.v;
   try {
-    const parts = [];
-    for (let i = 0; i < m.n; i += 1) {
-      songMsg = `baixando a música… ${Math.round((i / m.n) * 100)}%`;
-      render();
-      let buf = null;
-      for (let tries = 0; !buf; tries += 1) {
-        try {
-          const r = await fetch(`/api/music/${m.v}/${i}`);
-          if (!r.ok) throw new Error('falhou');
-          buf = new Uint8Array(await r.arrayBuffer());
-        } catch (e) { if (tries >= 3) throw e; await new Promise((ok) => setTimeout(ok, 800)); }
-      }
-      parts.push(buf);
-    }
-    const all = new Uint8Array(parts.reduce((t, p) => t + p.length, 0));
-    let at = 0;
-    for (const p of parts) { all.set(p, at); at += p.length; }
-    await loadSong(all.buffer, 'música do jogo', true, m.v);
+    const data = await fetchParts(m, (i) => { songMsg = `baixando a música… ${Math.round((i / m.n) * 100)}%`; render(); });
+    await loadSong(data, 'música do jogo', true, m.v);
     fetchingV = null;
   } catch (e) {
     songMsg = 'não deu pra baixar a música';
     render();
     setTimeout(() => { fetchingV = null; }, 8000); // tenta de novo daqui a pouco
+  }
+}
+
+// ------------------------------------------------------------ música de vitória de cada pessoa
+// Quem tem música ganha com ela: no instante do drop a música do jogo sai e a da pessoa entra, do segundo marcado.
+const CLIP_MAX = 20; // segundos que a música da pessoa toca, no máximo
+const clips = {}; // nome -> { v, start, data (o arquivo, ainda compactado) }
+let clipBusy = false;
+let clipsTidy = '';
+let clipKey = null;
+let clipNow = null;
+async function syncClips(map) {
+  if (clipBusy || !map) return;
+  for (const name of Object.keys(clips)) if (!map[name]) delete clips[name];
+  for (const name of Object.keys(map)) if (clips[name] && clips[name].v === map[name].v) clips[name].start = map[name].start;
+  const todo = Object.keys(map).find((n) => !clips[n] || clips[n].v !== map[n].v || (!clips[n].data && Date.now() - clips[n].failedAt > 15000));
+  if (!todo) { // tudo em dia: joga fora o que sobrou de músicas antigas neste navegador
+    const sig = Object.values(map).map((m) => m.v).sort().join(',');
+    if (sig !== clipsTidy) {
+      clipsTidy = sig;
+      const keep = new Set(Object.values(map).map((m) => 'clip:' + m.v));
+      idb('readwrite', (st) => { const all = st.getAllKeys(); all.onsuccess = () => all.result.filter((k) => String(k).startsWith('clip:') && !keep.has(k)).forEach((k) => st.delete(k)); return all; }).catch(() => {});
+    }
+    return;
+  }
+  clipBusy = true;
+  const m = map[todo];
+  try {
+    const rec = await idb('readonly', (st) => st.get('clip:' + m.v)).catch(() => null);
+    let data = rec && rec.data;
+    if (!data) {
+      data = await fetchParts(m);
+      idb('readwrite', (st) => st.put({ data }, 'clip:' + m.v)).catch(() => {}); // sem espaço pra guardar: baixa de novo na próxima vez
+    }
+    clips[todo] = { v: m.v, start: m.start, data };
+  } catch (e) { clips[todo] = { v: m.v, start: m.start, data: null, failedAt: Date.now() }; }
+  clipBusy = false;
+}
+function stopClip(fade) {
+  if (!clipNow) return;
+  const c = clipNow;
+  clipNow = null;
+  const t = actx.currentTime;
+  c.gain.gain.cancelScheduledValues(t);
+  c.gain.gain.setValueAtTime(Math.max(0.0001, c.gain.gain.value), t);
+  c.gain.gain.linearRampToValueAtTime(0.0001, t + fade);
+  try { c.src.stop(t + fade + 0.05); } catch (e) { /* já parou */ }
+}
+// Chamado a cada desenho: decide se é hora da música de alguém. Só vale com um vencedor sozinho (empate fica com a música do jogo).
+function scoreClip(s) {
+  const w = s.mode === 'category' && s.step === 'winner' && s.winners && s.winners.length === 1 ? s.winners[0].pt : null;
+  const k = w && soundOn() && clips[w] && clips[w].data ? `${s.cat.pt}|${w}|${clips[w].v}` : null;
+  if (k === clipKey) return;
+  clipKey = k;
+  stopClip(0.8);
+  if (k) cueClip(k, clips[w]);
+}
+async function cueClip(k, c) {
+  let buf;
+  try { buf = await actx.decodeAudioData(c.data.slice(0)); } catch (e) { return; } // arquivo que o navegador não lê: fica a música do jogo
+  if (clipKey !== k || !soundOn()) return;
+  const t = actx.currentTime + Math.max(0, (dropLocal - performance.now()) / 1000);
+  const off = Math.max(0, Math.min(c.start || 0, buf.duration - 2));
+  const end = t + Math.min(CLIP_MAX, buf.duration - off);
+  const src = actx.createBufferSource();
+  const gain = actx.createGain();
+  src.buffer = buf;
+  src.connect(gain); gain.connect(actx.destination);
+  gain.gain.value = 0.0001;
+  gain.gain.setValueAtTime(0.0001, t);
+  gain.gain.linearRampToValueAtTime(0.95, t + 0.03);
+  gain.gain.setValueAtTime(0.95, Math.max(t + 0.05, end - 1.5));
+  gain.gain.linearRampToValueAtTime(0.0001, end);
+  src.start(t, off);
+  src.stop(end + 0.1);
+  clipNow = { src, gain };
+  if (playing && playing.key.startsWith('drop|')) { // a música do jogo faz a subida e sai no drop
+    const g = playing.gain.gain;
+    g.setValueAtTime(playing.vol, t);
+    g.linearRampToValueAtTime(0.0001, t + 0.15);
   }
 }
 
@@ -556,6 +640,7 @@ function render() {
   turn = (s.turn || 0) + (s.mode === 'lobby' ? Math.floor(Date.now() / 8000) : 0);
   cues(s);
   score(s);
+  scoreClip(s);
   let body = '';
   if (s.mode === 'intro') { preloadCast(s); body = viewIntro(s); }
   else if (s.mode === 'lobby') body = viewLobby(s);
@@ -581,7 +666,7 @@ function render() {
 }
 
 async function refresh() {
-  try { state = await request('GET', '/api/state?role=tv'); offline = false; clocks(state); syncMusic(state.music); }
+  try { state = await request('GET', '/api/state?role=tv'); offline = false; clocks(state); syncMusic(state.music); syncClips(state.songs); }
   catch (e) { offline = true; }
   render();
 }

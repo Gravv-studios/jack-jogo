@@ -226,6 +226,46 @@ const jpeg = (seed, size) => { const b = Buffer.alloc(size || 600, seed); b[0] =
   assert.equal((await tv()).music, null);
   assert.equal((await fetch(`${base}/api/music/${m.v}/0`)).status, 404);
 
+  // --- música de vitória de cada pessoa
+  people = await roster();
+  const who = Object.fromEntries(people.map((p) => [p.name, p.id]));
+  const sendFor = async (v, bytes, playerId, start) => {
+    const n = Math.ceil(bytes.length / PIECE);
+    for (let i = 0; i < n; i += 1) {
+      const r = await call('POST', '/api/music', { 'x-pin': pin }, { v, i, n, data: bytes.subarray(i * PIECE, (i + 1) * PIECE).toString('base64'), name: 'tema', size: bytes.length, playerId, start });
+      if (r.status !== 200) return r.status;
+    }
+    return 200;
+  };
+  assert.deepEqual((await tv()).songs, {});
+  assert.equal(await sendFor('1700000000010', song2, 'p999', 0), 400, 'pessoa que não existe');
+  assert.equal((await call('POST', '/api/music', { 'x-pin': pin }, { v: '1700000000010', i: 0, n: 1, data: 'AAAA', scope: 'person' })).status, 400, 'música de pessoa sem dizer de quem não vira a música do jogo');
+  assert.equal(await sendFor('1700000000011', song2, who.Gordin, 20), 200);
+  assert.equal(await sendFor('1700000000012', song, who.Lucas, '126.44'), 200);
+  let songs = (await tv()).songs;
+  assert.deepEqual(songs, { Gordin: { v: '1700000000011', n: 2, start: 20 }, Lucas: { v: '1700000000012', n: 3, start: 126.4 } });
+  assert.ok((await getSong(songs.Gordin)).equals(song2));
+  assert.ok((await getSong(songs.Lucas)).equals(song));
+  assert.equal((await tv()).music, null, 'música de pessoa não vira a música do jogo');
+  a = await adminView();
+  assert.equal(a.players.find((p) => p.name === 'Gordin').song.start, 20);
+  assert.equal(a.players.find((p) => p.name === 'Birão').song, null);
+  // mudar o segundo, trocar o arquivo, zerar a partida e tirar
+  await admin('songSet', { playerId: who.Gordin, start: 7.5 });
+  await admin('songSet', { playerId: who['Birão'], start: 3 }, 400);
+  assert.equal((await tv()).songs.Gordin.start, 7.5);
+  assert.equal(await sendFor('1700000000013', song, who.Gordin, 1), 200);
+  assert.equal((await fetch(`${base}/api/music/1700000000011/0`)).status, 404, 'a música antiga da pessoa some');
+  await admin('resetGame', { confirm: 'ZERAR' });
+  songs = (await tv()).songs;
+  assert.deepEqual(Object.keys(songs).sort(), ['Gordin', 'Lucas']);
+  assert.ok((await getSong(songs.Gordin)).equals(song));
+  await admin('songRemove', { playerId: who.Gordin });
+  assert.equal((await fetch(`${base}/api/music/1700000000013/0`)).status, 404);
+  await admin('playerRemove', { playerId: who.Lucas });
+  assert.deepEqual((await tv()).songs, {});
+  assert.equal((await fetch(`${base}/api/music/1700000000012/0`)).status, 404, 'tirar a pessoa apaga a música dela');
+
   server.close();
   fs.rmSync(process.env.JACK_DATA, { recursive: true, force: true });
   console.log(`OK: cadastro e fotos passaram (${HOSTED ? 'versão hospedada' : 'servidor do Mac'}).`);

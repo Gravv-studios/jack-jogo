@@ -32,6 +32,7 @@
 <div class="wrap" id="app"></div>
 <input type="file" id="bulkPhotos" accept="image/*" multiple hidden aria-label="Fotos pelo nome do arquivo">
 <input type="file" id="gameMusic" accept="audio/*,.mp3,.m4a,.wav,.ogg" hidden aria-label="Música do jogo">
+<input type="file" id="bulkSongs" accept="audio/*,.mp3,.m4a,.wav,.ogg" multiple hidden aria-label="Músicas pelo nome do arquivo">
 <script src="/shared.js"></script>
 <script>
 'use strict';
@@ -117,7 +118,7 @@ function viewLive(s) {
 // Música do jogo: enviada uma vez aqui, o telão baixa sozinho em qualquer navegador.
 function viewMusic(s) {
   const m = s.settings.music;
-  if (musicUp) return `<div class="item stack"><p>🎵 Enviando a música… <strong>${Math.round((musicUp.done / musicUp.total) * 100)}%</strong></p><p class="muted small">Não feche esta página até terminar.</p></div>`;
+  if (musicUp) return `<div class="item stack"><p>🎵 Enviando a música${musicUp.who ? ' de ' + esc(musicUp.who) : ''}… <strong>${Math.round((musicUp.done / musicUp.total) * 100)}%</strong></p><p class="muted small">Não feche esta página até terminar.</p></div>`;
   if (!m) return `<div class="item stack"><p>🎵 <strong>Música do jogo: ainda não enviada.</strong></p><p class="muted small">Sem ela a abertura roda só com os sons padrão, sem a batida e sem o drop. Envie o arquivo uma vez e todo telão passa a tocar sozinho.</p><div class="row"><button class="btn sm primary" ${act('musicPick')}>🎵 Enviar a música</button></div></div>`;
   return `<div class="item stack"><p>🎵 Música do jogo: <strong>${esc(m.name)}</strong> <span class="muted small">(${(m.size / 1048576).toFixed(1).replace('.', ',')} MB)</span></p><p class="muted small">O telão baixa sozinho. Lá, clique uma vez em qualquer lugar da tela pra ligar o som.</p><div class="row"><button class="btn sm" ${act('musicPick')}>Trocar a música</button><button class="btn sm" ${act('musicRemove')}>Tirar</button></div></div>`;
 }
@@ -214,6 +215,9 @@ function viewPlayers(s) {
     return `<div class="item stack"><div class="row"><div class="grow"><strong>${esc(p.name)}</strong> ${p.lang === 'en' ? '🇺🇸' : ''} ${p.away ? '<span class="tag">ainda não entrou</span>' : '<span class="tag done">no jogo</span>'} ${p.silenced ? '<span class="tag live">eliminado</span>' : ''}<br>
       <span class="muted small num">💰 ${p.credits} · gastou ${p.spent} · comprou ${p.bought}x · código de retorno ${esc(p.code)}</span></div></div>
       <div class="thumbs">${thumbs || face(p.name, [], 0)}<button class="btn sm" ${act('photoAdd', { playerId: p.id, name: p.name })}>📷 ${p.photos.length ? 'Mais fotos' : 'Colocar fotos'}</button></div>
+      ${p.song
+    ? `<div class="row" style="align-items:flex-end"><div class="grow small">🎵 <strong>${esc(p.song.name)}</strong> <span class="muted">(${(p.song.size / 1048576).toFixed(1).replace('.', ',')} MB)</span></div><div><label for="songStart_${p.id}">Começa no segundo</label><input type="number" id="songStart_${p.id}" value="${p.song.start || 0}" min="0" max="3600" step="0.1" style="width:110px"></div><button class="btn sm" ${act('songSet', { playerId: p.id })}>Salvar</button><button class="btn sm" ${act('songPick', { playerId: p.id, name: p.name })}>Trocar</button><button class="btn sm" ${act('songRemove', { playerId: p.id, name: p.name })}>Tirar</button></div>`
+    : `<div class="row"><button class="btn sm" ${act('songPick', { playerId: p.id, name: p.name })}>🎵 Colocar música de vitória</button></div>`}
       <div class="row">${btn('+1', 'credit', { playerId: p.id, amount: 1 })}${btn('+2', 'credit', { playerId: p.id, amount: 2 })}${btn('+3', 'credit', { playerId: p.id, amount: 3 })}${btn('−1', 'credit', { playerId: p.id, amount: -1 })}
       ${p.away ? '' : `<button class="btn sm" ${act('release', { playerId: p.id, name: p.name })}>Soltar</button>`}<button class="btn sm danger" ${act('removePlayer', { playerId: p.id, name: p.name })}>Tirar</button></div></div>`;
   }).join('');
@@ -223,6 +227,8 @@ function viewPlayers(s) {
       <button class="btn sm primary" ${act('peopleAdd')}>Cadastrar</button></div>
     <div class="stack" style="margin-top:12px"><button class="btn sm" ${act('photoBulk')}>📷 Enviar fotos pelo nome do arquivo</button>
       <p class="muted small" style="margin:0">Escolha várias de uma vez: o nome do arquivo diz de quem é a foto. Exemplos: wata.jpg, wata 2.jpg, gordin.png, birão praia.jpeg. Com "destaque" no nome (calil destaque.jpg) a foto já entra como a de destaque.</p></div>
+    <div class="stack" style="margin-top:12px"><button class="btn sm" ${act('songBulk')}>🎵 Enviar músicas de vitória pelo nome do arquivo</button>
+      <p class="muted small" style="margin:0">A música de cada pessoa toca no telão quando ela ganha sozinha, a partir do segundo marcado (o drop). Exemplos: calil.mp3, wata.mp3; com o segundo no nome ele já entra marcado: calil 20s.mp3, birão 126s.mp3.</p>${musicUp && musicUp.who ? `<p class="small">🎵 Enviando a música de ${esc(musicUp.who)}… <strong>${Math.round((musicUp.done / musicUp.total) * 100)}%</strong></p>` : ''}</div>
     <p class="muted small" style="margin:10px 0 8px">Quem está cadastrado aparece na tela de entrada e entra tocando no próprio nome. Cada pessoa pode ter até 20 fotos, que vão se alternando no jogo. Toque numa foto pra marcar como destaque (★): é a que aparece na tela de entrada e quando a pessoa ganha. "Soltar" serve pra quando alguém entrou no nome errado. +2 pra mico voluntário e +3 pra quem ganhar um jogo ao vivo.</p>
     ${rows || '<p class="muted">Ninguém cadastrado ainda.</p>'}</div></details>`;
 }
@@ -357,7 +363,11 @@ const ACTIONS = {
     await refresh();
   },
   photoBulk() { document.getElementById('bulkPhotos').click(); },
-  musicPick() { if (!musicUp) document.getElementById('gameMusic').click(); },
+  musicPick() { if (!musicUp) { musicTarget = null; document.getElementById('gameMusic').click(); } },
+  songPick(a) { if (!musicUp) { musicTarget = { playerId: a.playerId, name: a.name }; document.getElementById('gameMusic').click(); } },
+  songBulk() { if (!musicUp) document.getElementById('bulkSongs').click(); },
+  songSet(a) { run({ action: 'songSet', playerId: a.playerId, start: val('songStart_' + a.playerId).replace(',', '.') || 0 }, 'Começo da música guardado.'); },
+  async songRemove(a) { if (await ask(`Tirar a música de ${a.name}?`, 'Tirar')) run({ action: 'songRemove', playerId: a.playerId }); },
   async musicRemove() { if (await ask('Tirar a música do jogo? O telão volta a tocar só os sons padrão.', 'Tirar')) run({ action: 'musicRemove' }, 'Música tirada.'); },
   async photoRemove(a) { if (await ask(`Apagar esta foto de ${a.name}?`, 'Apagar')) run({ action: 'photoRemove', playerId: a.playerId, n: a.n }); },
   async release(a) { if (await ask(`Soltar o cadastro de ${a.name}? Quem entrou com esse nome sai do jogo, e a pessoa certa pode entrar tocando no nome.`, 'Soltar')) run({ action: 'playerRelease', playerId: a.playerId }); },
@@ -435,28 +445,57 @@ document.getElementById('bulkPhotos').addEventListener('change', async (e) => {
 // Envia a música em pedaços pequenos (o site não aceita um arquivo grande de uma vez). Só o último pedaço faz ela valer.
 const MUSIC_PIECE = 261000;
 const toB64 = (bytes) => { let t = ''; for (let i = 0; i < bytes.length; i += 0x8000) t += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)); return btoa(t); };
-document.getElementById('gameMusic').addEventListener('change', async (e) => {
-  const file = e.target.files[0];
-  e.target.value = '';
-  if (!file || musicUp) return;
-  if (file.size > 12 * 1048576) { toast('Arquivo grande demais: use um mp3 de até 12 MB.', true); return; }
+let musicTarget = null; // null = música do jogo; { playerId, name } = música de vitória dessa pessoa
+let lastV = 0;
+// Envia um arquivo de áudio em pedaços. "who" diz de quem é a música; sem ele, é a música do jogo.
+async function sendAudio(file, who, start) {
+  if (file.size > 12 * 1048576) throw new Error('arquivo grande demais (use até 12 MB)');
   const bytes = new Uint8Array(await file.arrayBuffer());
   const n = Math.max(1, Math.ceil(bytes.length / MUSIC_PIECE));
-  const v = String(Date.now());
-  musicUp = { done: 0, total: n };
+  lastV = Math.max(Date.now(), lastV + 1);
+  const v = String(lastV);
+  musicUp = { done: 0, total: n, who: who ? who.name : '' };
   render();
   try {
     for (let i = 0; i < n; i += 1) {
       const body = { v, i, n, data: toB64(bytes.subarray(i * MUSIC_PIECE, (i + 1) * MUSIC_PIECE)), name: file.name.replace(/\.[a-z0-9]+$/i, ''), size: bytes.length };
+      if (who) Object.assign(body, { scope: 'person', playerId: who.playerId, start: start || 0 });
       for (let tries = 0; ; tries += 1) {
         try { await request('POST', '/api/music', headers(), body); break; } catch (err) { if (tries >= 2) throw err; }
       }
       musicUp.done = i + 1;
       render();
     }
-    toast('Música guardada. O telão já pode tocar.');
+  } finally { musicUp = null; }
+}
+document.getElementById('gameMusic').addEventListener('change', async (e) => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  const who = musicTarget;
+  musicTarget = null;
+  if (!file || musicUp) return;
+  try {
+    await sendAudio(file, who, 0);
+    toast(who ? `Música de ${who.name} guardada. Marque em que segundo ela começa.` : 'Música guardada. O telão já pode tocar.');
   } catch (err) { toast('Não deu pra enviar a música: ' + (err.message || 'tente de novo'), true); }
-  musicUp = null;
+  await refresh();
+});
+// Várias músicas de uma vez: o nome do arquivo diz de quem é, e "20s" no nome diz em que segundo começa (calil 20s.mp3).
+document.getElementById('bulkSongs').addEventListener('change', async (e) => {
+  const files = [...e.target.files];
+  e.target.value = '';
+  if (!files.length || !state || musicUp) return;
+  let ok = 0;
+  const lost = [];
+  for (const file of files) {
+    const p = whoseFile(file.name, state.players);
+    if (!p) { lost.push(`${file.name} (nome não bate com ninguém)`); continue; }
+    const sec = /(?:^| )(\d{1,4})s(?: |$)/.exec(foldName(file.name.replace(/\.[a-z0-9]+$/i, '')));
+    try { await sendAudio(file, { playerId: p.id, name: p.name }, sec ? Number(sec[1]) : 0); ok += 1; }
+    catch (err) { lost.push(`${file.name} (${err.message || 'não enviou'})`); }
+  }
+  const good = ok === 1 ? '1 música guardada.' : `${ok} músicas guardadas.`;
+  toast(lost.length ? `${good} Ficou de fora: ${lost.join(', ')}` : good, lost.length > 0);
   await refresh();
 });
 
